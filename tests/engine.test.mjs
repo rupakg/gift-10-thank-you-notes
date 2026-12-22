@@ -1,0 +1,161 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import {
+  compose, cleanName, cleanThing, cleanDetail, pickIndex, variantCount, wordCount, LIMITS, NAME_PLACEHOLDER, YOU_PLACEHOLDER,
+  RELATIONSHIPS, TONES, GIFT_TYPES,
+} from "../lib/engine.mjs";
+import * as content from "../lib/content.mjs";
+import { audit } from "../scripts/audit.mjs";
+
+const base = { rel: "friend", tone: "warm", type: "item", name: "Sam", you: "Alex" };
+
+test("scope: 6 relationships, 3 tones, gift types", () => {
+  assert.equal(RELATIONSHIPS.length, 6);
+  assert.equal(TONES.length, 3);
+  assert.ok(GIFT_TYPES.length >= 6);
+});
+
+// Hand-verified: these notes were read line by line against content.mjs (seed 0: salutation 0, opener 4, then the listed lines).
+test("worked example 1: grandparent, short, food", () => {
+  const r = compose({ rel: "grandparent", tone: "brief", type: "food", name: "Nana", you: "Eli", thing: "the cookies" }, 0);
+  assert.equal(r.text, "Hi Nana,\n\nI really appreciate the cookies. A real treat.\n\nI cannot wait to see you.\n\nWith love,\nEli");
+});
+test("worked example 2: friend, short, item with a lamp", () => {
+  const r = compose({ rel: "friend", tone: "brief", type: "item", name: "Alex", you: "Taylor", thing: "the desk lamp" }, 0);
+  assert.equal(r.text, "Hi Alex,\n\nI really appreciate the desk lamp. It was a thoughtful pick.\n\nLet us catch up soon.\n\nYour friend,\nTaylor");
+});
+test("worked example 3: the detail sentence replaces the gift line in the short tone and is cleaned", () => {
+  const r = compose({ rel: "friend", tone: "brief", type: "item", name: "Alex", you: "Taylor", thing: "desk lamp", detail: "it lights up my whole desk" }, 0);
+  assert.match(r.text, /I really appreciate the desk lamp\. It lights up my whole desk\./);
+  assert.doesNotMatch(r.text, /thoughtful pick/);
+});
+
+test("cleanThing adds an article only when needed", () => {
+  assert.equal(cleanThing("blue scarf", "item"), "the blue scarf");
+  assert.equal(cleanThing("a cookbook", "book"), "a cookbook");
+  assert.equal(cleanThing("Your kindness.", "help"), "Your kindness");
+  assert.equal(cleanThing("two mugs", "item"), "two mugs");
+  assert.equal(cleanThing("   ", "book"), "the book");
+  assert.equal(cleanThing("", "handmade"), "what you made for me");
+  assert.equal(Array.from(cleanThing("x".repeat(200), "item")).length <= LIMITS.thing + 4, true);
+  assert.throws(() => cleanThing("x", "nope"));
+});
+test("cleanDetail capitalizes and ends with punctuation; caps length", () => {
+  assert.equal(cleanDetail("i wore it today"), "I wore it today.");
+  assert.equal(cleanDetail("What a surprise!"), "What a surprise!");
+  assert.equal(cleanDetail("   "), "");
+  assert.ok(Array.from(cleanDetail("a".repeat(500))).length <= LIMITS.detail + 1);
+});
+test("cleanName falls back to the placeholder and strips control characters", () => {
+  assert.equal(cleanName("  "), NAME_PLACEHOLDER);
+  assert.equal(cleanName("Grandma\n\tRosa\u202e"), "Grandma Rosa");
+  assert.equal(cleanName(undefined, YOU_PLACEHOLDER), YOU_PLACEHOLDER);
+  assert.equal(Array.from(cleanName("n".repeat(100))).length, LIMITS.name);
+});
+test("blank names show visible placeholders and set hasPlaceholder", () => {
+  const r = compose({ ...base, name: "", you: "" });
+  assert.ok(r.text.includes("[Name]") && r.text.includes("[Your name]"));
+  assert.equal(r.hasPlaceholder, true);
+  assert.equal(compose(base).hasPlaceholder, false);
+});
+test("typed text is never expanded as a placeholder", () => {
+  const r = compose({ ...base, name: "{you}", you: "$& {thing}", thing: "{name}" });
+  assert.ok(r.text.includes("{you}"));
+  assert.ok(r.text.includes("$& {thing}"));
+  assert.ok(r.text.includes("{name}"));
+});
+
+test("same input and seed give the same note; different seeds differ", () => {
+  assert.equal(compose(base, 3).text, compose(base, 3).text);
+  const seen = new Set();
+  for (let s = 0; s < 8; s++) seen.add(compose(base, s).text);
+  assert.ok(seen.size >= 7, `only ${seen.size} different notes in 8 versions`);
+});
+test("neighboring versions never repeat a line from the same pool", () => {
+  for (let s = 1; s < 40; s++) {
+    for (const kind of ["sal", "open", "gift", "rel", "close", "sign"]) {
+      const a = compose(base, s - 1).picks[kind], b = compose(base, s).picks[kind];
+      assert.notEqual(a, b, `${kind} repeated at seed ${s}`);
+    }
+  }
+});
+test("pickIndex stays in range and handles a pool of one", () => {
+  for (let n = 2; n <= 6; n++) for (let s = 0; s < 30; s++) { const i = pickIndex("k", n, s); assert.ok(i >= 0 && i < n); }
+  assert.equal(pickIndex("k", 1, 9), 0);
+});
+test("unknown ids are refused", () => {
+  assert.throws(() => compose({ ...base, rel: "boss" }));
+  assert.throws(() => compose({ ...base, tone: "angry" }));
+  assert.throws(() => compose({ ...base, type: "car" }));
+});
+
+test("all 144 combinations: no leftover braces, sensible length, sentence-final punctuation", () => {
+  let n = 0;
+  for (const r of RELATIONSHIPS) for (const t of TONES) for (const g of GIFT_TYPES) {
+    for (let s = 0; s < 6; s++) {
+      const { text } = compose({ rel: r.id, tone: t.id, type: g.id, name: "Sam", you: "Alex" }, s);
+      n++;
+      assert.doesNotMatch(text, /[{}]|undefined|NaN|\[object/, `${r.id}/${t.id}/${g.id}/${s}`);
+      const w = wordCount(text);
+      const [lo, hi] = t.id === "brief" ? [10, 40] : [30, 110];
+      assert.ok(w >= lo && w <= hi, `${r.id}/${t.id}/${g.id}/${s}: ${w} words`);
+      const body = text.split("\n\n").slice(1, -1);
+      for (const p of body) assert.match(p, /[.!?]$/);
+      assert.ok(text.endsWith("\nAlex"));
+    }
+  }
+  assert.equal(n, 144 * 6);
+});
+test("wording audit: no stem repeats too often and no sentence repeats", () => {
+  const { problems, notes } = audit(8);
+  assert.equal(notes, 144 * 8);
+  assert.deepEqual(problems, []);
+});
+
+test("variety: every combination can make at least 100 different notes", () => {
+  for (const r of RELATIONSHIPS) for (const t of TONES) for (const g of GIFT_TYPES) {
+    assert.ok(variantCount({ rel: r.id, tone: t.id, type: g.id }) >= 100, `${r.id}/${t.id}/${g.id}`);
+  }
+});
+test("relationship lines and closings are unique to their relationship", () => {
+  for (const table of [content.RELATIONSHIP_LINES, content.CLOSINGS]) {
+    const owner = new Map();
+    for (const [rel, tones] of Object.entries(table)) for (const lines of Object.values(tones)) for (const line of lines) {
+      assert.ok(!owner.has(line) || owner.get(line) === rel, `shared line: ${line}`);
+      owner.set(line, rel);
+    }
+  }
+});
+test("no two notes for different relationships share their relationship or closing sentence", () => {
+  const rels = RELATIONSHIPS.map((r) => r.id);
+  for (const tone of ["warm", "playful"]) {
+    const a = compose({ ...base, rel: rels[0], tone }, 0).paragraphs[2];
+    for (const other of rels.slice(1)) assert.notEqual(a, compose({ ...base, rel: other, tone }, 0).paragraphs[2]);
+  }
+});
+test("every pool has its minimum size and every line is a clean US English sentence", () => {
+  const lines = [];
+  const walk = (o) => { if (Array.isArray(o)) o.forEach((x) => (typeof x === "string" ? lines.push(x) : walk(x))); else if (o && typeof o === "object") Object.values(o).forEach(walk); };
+  walk([content.SALUTATIONS, content.OPENERS, content.GIFT_LINES, content.RELATIONSHIP_LINES, content.CLOSINGS, content.SIGNOFFS]);
+  assert.ok(lines.length >= 200, `only ${lines.length} lines`);
+  const british = /\b(colour|favourite|grey|centre|behaviour|organis|realis|recognis|honour|neighbour|cosy|programme|cheque|whilst|learnt|travell|labour)/i;
+  for (const l of lines) { assert.doesNotMatch(l, british, l); assert.doesNotMatch(l, /\u2014|\u2013/, l); }
+  for (const tones of Object.values(content.GIFT_LINES)) { assert.equal(tones.warm.length, 3); assert.equal(tones.playful.length, 3); assert.equal(tones.brief.length, 2); }
+});
+test("{thing} is never the subject of a verb and never followed by a pronoun (it can be plural)", () => {
+  const all = [...Object.values(content.OPENERS).flat()];
+  for (const o of all) if (o.includes("{thing}")) assert.match(o, /(for \{thing\}[.,;]|Receiving \{thing\} made|appreciate \{thing\}\.)/, o);
+  const text = JSON.stringify([content.GIFT_LINES, content.RELATIONSHIP_LINES, content.CLOSINGS, content.SIGNOFFS]);
+  assert.doesNotMatch(text, /\{thing\}/);
+});
+
+test("source has no network calls, no innerHTML, no third-party scripts", () => {
+  const files = [];
+  const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = `${dir}/${e.name}`; if (e.isDirectory()) walk(p); else if (/\.(tsx?|mjs|js)$/.test(e.name)) files.push(p); } };
+  for (const d of ["../app", "../components", "../lib", "../public"]) { try { walk(new URL(d, import.meta.url).pathname); } catch { /* folder may not exist */ } }
+  for (const f of files.filter((x) => !x.includes("/tokens/"))) {
+    const src = readFileSync(f, "utf8");
+    assert.doesNotMatch(src, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|innerHTML|dangerouslySetInnerHTML|<script/, f);
+  }
+});
