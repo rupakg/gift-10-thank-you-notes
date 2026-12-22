@@ -1,59 +1,55 @@
-# Next.js template (static export)
+# Thank-You Notes (Gift 10)
 
-![App preview](og/og.png)
+![Thank-You Notes preview](og/og.png)
 
-Base for the four Next.js gift apps (Thank-You Notes, Fresh Start Planner, Elf Workshop, AI Adoption Roadmap). Same tokens, shell, footer (including the centered author credit and Follow row, from `author` in `lib/series-config.json`), config, meta and data pattern as the plain template. No backend, no API keys, no third-party scripts. MIT licensed.
+Pick who the note is for, a tone and the kind of gift you received, and get a thank-you note that sounds like you. Add a name, what the gift was and one detail of your own, copy the note, and send it. Free, MIT licensed, provided as-is.
 
-## Use it
+Part of the Playing Santa: Gifts Unwrapped series. Find every gift at the [Gifting Apps Hub](https://playing-santa-hub.vercel.app/).
 
-1. Copy this folder to `apps/gift-NN-<slug>/` (push-ready as its own repo). Then rename the package: `npm pkg set name=gift-NN-<slug>` and `npm install --package-lock-only` so `package-lock.json` follows (same name as the folder and GitHub repo; never leave `playing-santa-gift-nextjs`). `npm run check` fails if the name is wrong.
-2. Set `GIFT_NUMBER` in `lib/gift.ts`. Skin, accent, title and footer badge follow from `lib/series-config.json`.
-3. Replace the `REPLACE` text in `app/layout.tsx` and `app/page.tsx`; build the app in `app/` and `components/`.
-4. `npm install`, then `npm run dev`. Before pushing: `npm run lint`, `npm run build` (static export to `out/`), `npm run check`.
+Try it: [Thank-You Notes](https://gift-10-thank-you-notes.vercel.app/)
 
-## Configuration
+**Nothing you type is saved or sent anywhere.** No accounts, ads, tracking or network calls. The notes are put together in your browser and the app works offline after the first visit.
 
-- `output: 'export'` and `images.unoptimized: true` in `next.config.mjs`.
-- Framer Motion is available but optional (`components/FadeRise.tsx` shows the pattern with `useReducedMotion`). Remove the dependency if unused. Animate transform and opacity only.
-- Interactive pieces are isolated client components (`"use client"`); layout and pages stay server components.
+## How to use
 
-## Shared files (do not edit the copies)
+1. Under **Who is it for?**, choose Grandparent, Aunt or uncle, Parent, Friend, Colleague, or Teacher or mentor.
+2. Under **What tone?**, choose **Warm** (a short heartfelt note), **Short and simple** (three or four lines) or **Playful** (light and a little funny).
+3. Under **What kind of gift was it?**, pick the closest match: a thoughtful gift, gift card or money, something handmade or homemade, an experience or tickets, clothing or an accessory, a book, food or drink, or your time, help or hospitality.
+4. Type **Their name** and **Your name**. If you leave a name blank, the note shows [Name] or [Your name] so you can see what is left to fill in.
+5. Optional: in **What was it?** write the gift in a few words, such as "the blue scarf". In **One detail, in your own words**, write one specific sentence, such as how you used the gift. A real detail is what makes the note sound like you.
+6. Read **Your note**. Press **Write another version** for a different wording; every change you make to the fields updates the note at once.
+7. Press **Copy note** and paste it into a card, a message or an email. If your browser blocks copying, the note appears in a box, already selected, to copy by hand.
+8. Read it aloud once and change anything that does not sound like you.
 
-`lib/series-config.json` and `lib/series-config.ts`, `app/tokens/*` (tokens, motion primitives, `graphics.js`), `scripts/check-repo.mjs`. Edit the sources in `templates/` and run `python execution/scripts/holiday_sync_templates.py`. Tokens are frozen at end of Dec 14.
+## Stack
 
-## Data and Open Graph
+Next.js (static export), React and TypeScript from the series template, with the shared Playing Santa tokens and footer. No backend, no database, no third-party scripts, no API keys. The notes come from a small engine (`lib/engine.mjs`) that assembles a salutation, an opener, a line for the gift type, a line for the relationship, a closing and a sign-off from the wording in `lib/content.mjs`. The same input and version number always give the same note, and no random numbers are used. A service worker (`public/sw.js`) keeps the page for offline use. Motion uses transform and opacity only and is off under reduced motion. The envelope is original inline SVG.
 
-`data/*.json` carry `dataAsOf`; render it with `<DataAsOf />`. OG image slot: `public/og/og.png` (1200 x 630); set `appUrl` in config (or replace `REPLACE_ME` in `app/layout.tsx`). Never change the image after release.
+## Run it
+
+```
+npm install
+npm run dev -- -p 9010        # then open http://localhost:9010
+npm run build                 # static export to out/
+cd out && python3 -m http.server 9010   # serve the built site, then open http://localhost:9010
+npm test                      # note engine and wording tests (node:test, Node 20+)
+npm run lint
+npm run check                 # repo check: LICENSE, README, disclaimer, no third-party scripts, key scan
+node scripts/audit.mjs        # wording audit over every combination and version
+node scripts/spot-check.mjs   # prints 10 sample notes
+```
+
+## Files
+
+- `lib/content.mjs` all note wording as plain data; `lib/engine.mjs` the pure note engine (no DOM)
+- `components/NoteMaker.tsx` the form and the note; `components/Envelope.tsx` the art; `components/RegisterSW.tsx` and `public/sw.js` offline support
+- `lib/series-config.*`, `app/tokens/`, `scripts/check-repo.mjs` come from the Next.js template (do not edit)
+- `og/og.png` original Open Graph image (1200 x 630); its OG tags point at https://gift-10-thank-you-notes.vercel.app/
 
 ## Attributions
 
-List any third-party art, fonts or code here (none by default).
-
-## Responsive checklist
-
-- [ ] Viewport meta (`width=device-width, initial-scale=1, viewport-fit=cover`) or Next.js `viewport` export present (enforced by `check-repo.mjs`).
-- [ ] No horizontal scroll at 320 px wide; test 320, 375, 414, 768.
-- [ ] Mobile-first CSS; breakpoints 360, 600, 900 px; fluid type and spacing from tokens.
-- [ ] Tap targets at least 44x44 px (`--tap`); spacing between adjacent targets.
-- [ ] Inputs at 16 px font-size minimum (no iOS zoom).
-- [ ] `100dvh`, never `100vh`; safe-area insets respected (`--safe-*`).
-- [ ] Canvas sized with `fitCanvas()` (devicePixelRatio); SVG uses viewBox and `width: 100%`.
-- [ ] Every hover effect has a touch equivalent (`:active` or `:focus-visible`); use `@media (hover: hover)`.
-- [ ] Print output unchanged.
-- [ ] Checked on a real phone before release (not done by the foundation build).
+All graphics (envelope, Open Graph image) are original inline SVG; no third-party fonts, images or code. System fonts only.
 
 ## License
 
 MIT, see `LICENSE`. Hosting: Vercel (`*.vercel.app`); `vercel.json` sets a Content-Security-Policy limited to self (inline scripts are allowed because Next.js emits them).
-
-## App README (required in every gift repo)
-
-Each gift's README starts with its title, a one-paragraph description, then these lines, each on its own line:
-
-```
-Part of the Playing Santa: Gifts Unwrapped series. Find every gift at the [Gifting Apps Hub](https://playing-santa-hub.vercel.app/).
-
-Try it: [<App name>](https://gift-NN-<slug>.vercel.app/)
-```
-
-Then a `## How to use` section (numbered, step by step, using the exact button and field names from the UI, with separate sender and receiver paths where the app has both), placed before `## Stack`. Take the hub and app URLs from `series-config.json`; fill the app link once the Vercel URL exists.
