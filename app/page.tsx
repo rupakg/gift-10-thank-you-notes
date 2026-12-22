@@ -1,18 +1,22 @@
 import { gift } from "../lib/gift";
-import FadeRise from "../components/FadeRise";
-import DataAsOf from "../components/DataAsOf";
+import Envelope from "../components/Envelope";
+import NoteMaker from "../components/NoteMaker";
 import ShareButton from "../components/ShareButton";
-import sample from "../data/sample.json";
 
 export default function Page() {
   return (
     <>
-      <FadeRise as="h1">{gift.name}</FadeRise>
-      <FadeRise index={1}>
-        <p>REPLACE: what this gift does, in a sentence or two.</p>
-      </FadeRise>
-      {/* App content goes here */}
-      <DataAsOf date={sample.dataAsOf} />
+      <section className="hero">
+        <div className="hero-text">
+          <p className="eyebrow">Gift {gift.n}</p>
+          <h1 className="fx-fade-rise">{gift.name}</h1>
+          <p className="lead fx-fade-rise" style={{ ["--i" as string]: 1 }}>
+            Pick who the note is for, the tone and the kind of gift you received. Get a note that sounds like you in seconds, then make it yours and send it.
+          </p>
+        </div>
+        <div className="hero-art fx-fade-rise" style={{ ["--i" as string]: 2 }}><Envelope /></div>
+      </section>
+      <NoteMaker />
       <ShareButton title={gift.name} />
     </>
   );

@@ -6,9 +6,10 @@ import "./globals.css";
 import { config, gift } from "../lib/gift";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
+import RegisterSW from "../components/RegisterSW";
 
 const site = gift.appUrl || "https://REPLACE_ME.vercel.app";
-const description = "REPLACE: one sentence on what this gift does.";
+const description = "Write a thank-you note in seconds: pick who it is for, the tone and the kind of gift. Free, works offline, nothing leaves your browser.";
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <div className="container container--narrow">{children}</div>
         </main>
         <SiteFooter gift={gift} />
+        <RegisterSW />
       </body>
     </html>
   );

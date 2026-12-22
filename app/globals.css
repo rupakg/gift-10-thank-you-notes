@@ -1,3 +1,70 @@
 /* App-specific styles. Use token variables only; no hard-coded colors. */
+[hidden] { display: none !important; }
 .share { margin-top: var(--space-6); display: grid; gap: var(--space-3); justify-items: start; }
 .share input { width: 100%; max-width: 32rem; }
+
+/* Hero */
+.hero { display: grid; gap: var(--space-5); align-items: center; margin-bottom: var(--space-7); }
+.hero h1 { margin-bottom: var(--space-3); }
+.lead { font-size: var(--text-lg); color: var(--muted); margin: 0; }
+.hero-art { width: min(100%, 17rem); justify-self: center; }
+.envelope { display: block; width: 100%; height: auto; overflow: visible; }
+@media (min-width: 600px) { .hero { grid-template-columns: 1.4fr 1fr; gap: var(--space-7); } }
+@media (prefers-reduced-motion: no-preference) {
+  .env-letter { animation: env-peek var(--dur-slower) var(--ease-spring) 300ms both; }
+  .env-seal { transform-box: fill-box; transform-origin: center; animation: env-seal var(--dur-slow) var(--ease-pop) 700ms both; }
+  @keyframes env-peek { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes env-seal { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+}
+
+/* Layout */
+.maker { display: grid; gap: var(--space-6); }
+.maker > .bezel { margin: 0; }
+.card h2 { font-size: var(--text-xl); }
+.form { display: grid; gap: var(--space-5); }
+.form h2 { margin: 0; }
+.field { margin: 0; padding: 0; border: 0; min-width: 0; }
+.field > label, .chips legend { display: block; font-weight: 600; margin-bottom: var(--space-2); padding: 0; }
+.opt { font-weight: 400; color: var(--muted); }
+.field input[type="text"], .field select, .field textarea { width: 100%; }
+.field textarea { min-height: 5.5rem; resize: vertical; line-height: var(--leading-body); }
+.pair { display: grid; gap: var(--space-5); }
+@media (min-width: 600px) { .pair { grid-template-columns: 1fr 1fr; } }
+.help { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); max-width: none; }
+
+/* Choice chips (radio inputs, visually hidden, label is the 44px target) */
+.chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip { display: block; margin: 0; font-weight: 500; cursor: pointer; }
+.chip span {
+  display: inline-flex; align-items: center; min-height: var(--tap); padding: var(--space-2) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--text) 35%, var(--bg)); border-radius: var(--radius-pill);
+  background: var(--surface); color: var(--text); transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.chip input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
+.chip:active span { transform: scale(0.98); }
+@media (hover: hover) and (pointer: fine) { .chip input:not(:checked) + span:hover { background: var(--accent-soft); border-color: var(--accent); } }
+
+/* The note */
+.note-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
+.note-head h2 { margin: 0; }
+.meta { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.letter {
+  background: var(--bg); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-md);
+  padding: var(--space-5); font-family: var(--font-serif); font-size: var(--text-lg); line-height: 1.65; overflow-wrap: anywhere;
+}
+.letter p { margin: 0 0 var(--space-4); max-width: none; white-space: pre-line; }
+.letter p:last-child { margin-bottom: 0; }
+.letter .signoff { margin-top: var(--space-5); }
+.actions { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
+.actions .btn { width: 100%; }
+@media (min-width: 600px) { .actions { grid-template-columns: repeat(2, max-content); } .actions .btn { width: auto; } }
+.status { margin: var(--space-3) 0 0; color: var(--text); font-size: var(--text-sm); max-width: none; }
+.status:empty { margin: 0; }
+.fallback { width: 100%; margin-top: var(--space-3); font-family: var(--font-serif); }
+
+@media print {
+  .site-header, .site-footer, .hero, .form, .actions, .share, .status, .help, .skip-link { display: none !important; }
+  .bezel, .card { border: 0; box-shadow: none; padding: 0; background: none; }
+  .letter { border: 0; font-size: 14pt; }
+}

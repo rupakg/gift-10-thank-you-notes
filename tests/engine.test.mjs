@@ -154,8 +154,14 @@ test("source has no network calls, no innerHTML, no third-party scripts", () => 
   const files = [];
   const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = `${dir}/${e.name}`; if (e.isDirectory()) walk(p); else if (/\.(tsx?|mjs|js)$/.test(e.name)) files.push(p); } };
   for (const d of ["../app", "../components", "../lib", "../public"]) { try { walk(new URL(d, import.meta.url).pathname); } catch { /* folder may not exist */ } }
-  for (const f of files.filter((x) => !x.includes("/tokens/"))) {
+  for (const f of files.filter((x) => !x.includes("/tokens/") && !x.endsWith("/sw.js"))) {
     const src = readFileSync(f, "utf8");
     assert.doesNotMatch(src, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|innerHTML|dangerouslySetInnerHTML|<script/, f);
   }
+});
+
+test("service worker only touches same-origin GET requests", () => {
+  const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  assert.match(sw, /req\.method !== "GET" \|\| new URL\(req\.url\)\.origin !== self\.location\.origin/);
+  assert.doesNotMatch(sw, /https?:\/\//);
 });
