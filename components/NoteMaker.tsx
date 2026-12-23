@@ -94,6 +94,30 @@ export default function NoteMaker() {
     }
   }
 
+  // Phones and tablets get the share sheet (text only; a url can make some sheets drop the text).
+  // Desktop share sheets are unreliable with text, so the note is copied to paste instead.
+  async function share() {
+    const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+    if (touch && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "A thank-you note", text });
+        setStatus("Shared.");
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") { setStatus("Sharing canceled."); return; }
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setFallback(false);
+      setStatus("Note copied. Paste it into a message, an email or a card.");
+    } catch {
+      setFallback(true);
+      setStatus("Your browser blocked copying. The note is selected below; copy it by hand.");
+      setTimeout(() => { fallbackRef.current?.focus(); fallbackRef.current?.select(); }, 0);
+    }
+  }
+
   return (
     <div className="maker">
       <div className="bezel">
@@ -171,6 +195,7 @@ export default function NoteMaker() {
           {note.hasPlaceholder && !dirty && <p className="help">Text in [brackets] is a field you left blank. Fill in the names above before you send it.</p>}
           <div className="actions">
             <button type="button" className="btn" onClick={copy}>Copy note</button>
+            <button type="button" className="btn btn--ghost" onClick={share}>Share note</button>
             <button type="button" className="btn btn--ghost" onClick={another}>Write another version</button>
           </div>
           <p className="status" role="status" aria-live="polite">{status}</p>

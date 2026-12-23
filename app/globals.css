@@ -63,7 +63,7 @@ textarea.letter { display: block; width: 100%; max-width: 100%; resize: none; ov
 .edited .actions { margin-top: 0; }
 .actions { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
 .actions .btn { width: 100%; }
-@media (min-width: 600px) { .actions { grid-template-columns: repeat(2, max-content); } .actions .btn { width: auto; } }
+@media (min-width: 600px) { .actions { grid-template-columns: repeat(auto-fit, max-content); } .actions .btn { width: auto; } }
 .status { margin: var(--space-3) 0 0; color: var(--text); font-size: var(--text-sm); max-width: none; }
 .status:empty { margin: 0; }
 .fallback { width: 100%; margin-top: var(--space-3); font-family: var(--font-serif); }

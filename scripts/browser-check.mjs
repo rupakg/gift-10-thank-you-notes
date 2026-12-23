@@ -125,6 +125,26 @@ await clickText("Reset to generated note");
 check(!(await noteText()).includes("My own words") && (await ev(`document.querySelector(".meta").textContent`)).includes("version 3"), "Reset returns to the generated note");
 await pick("rel", "friend"); await setVal("#thing", ""); await setVal("#detail", "");
 
+// Share note: desktop copies, touch uses the share sheet with text only
+await setVal("#note-text", "Share me, please.\nWith thanks,\nMaya"); await sleep(100);
+await clickText("Share note"); await sleep(300);
+check((await ev(`navigator.clipboard.readText()`)) === "Share me, please.\nWith thanks,\nMaya" && (await ev(`document.querySelector(".status").textContent`)).includes("copied"), "Share note on desktop copies the edited text and says so");
+await ev(`window.__shared = null; window.__realMM = window.matchMedia; window.matchMedia = (q) => q.includes("coarse") ? { matches: true, media: q } : window.__realMM(q); navigator.share = async (d) => { window.__shared = d; };`);
+await clickText("Share note"); await sleep(200);
+check(await ev(`window.__shared && window.__shared.text === "Share me, please.\\nWith thanks,\\nMaya" && window.__shared.url === undefined && !!window.__shared.title`), "Share note on a touch device passes the text and no url to the share sheet");
+check((await ev(`document.querySelector(".status").textContent`)) === "Shared.", "share success is announced");
+await ev(`navigator.share = async () => { const e = new Error("x"); e.name = "AbortError"; throw e; }`);
+await clickText("Share note"); await sleep(200);
+check((await ev(`document.querySelector(".status").textContent`)) === "Sharing canceled.", "canceling the share sheet is announced and does not copy");
+await ev(`navigator.share = async () => { throw new Error("fail"); }`);
+await clickText("Share note"); await sleep(300);
+check((await ev(`document.querySelector(".status").textContent`)).includes("copied"), "a failing share sheet falls back to copying");
+await ev(`navigator.share = undefined`);
+await clickText("Share note"); await sleep(300);
+check((await ev(`document.querySelector(".status").textContent`)).includes("copied"), "no share support falls back to copying");
+await ev(`window.matchMedia = window.__realMM`);
+await clickText("Reset to generated note"); await sleep(100);
+
 // Hostile text is inert
 await setVal("#name", `<img src=x onerror="window.__pwn=1">`); await setVal("#detail", `<script>window.__pwn=1</script> {you} {name}`);
 await sleep(200);
