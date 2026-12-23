@@ -19,15 +19,15 @@ test("scope: 10 relationships, 3 tones, 8 gift types", () => {
 // Hand-verified: these notes were read line by line against content.mjs (seed 0: salutation 0, opener 4, then the listed lines).
 test("worked example 1: grandparent, short, food", () => {
   const r = compose({ rel: "grandparent", tone: "brief", type: "food", name: "Nana", you: "Eli", thing: "the cookies" }, 0);
-  assert.equal(r.text, "Hi Nana,\n\nI really love the cookies. A real treat.\n\nI cannot wait to see you.\n\nWith love,\nEli");
+  assert.equal(r.text, "Hi Nana,\n\nI was touched by the cookies. A real treat.\n\nI cannot wait to see you.\n\nWith love,\nEli");
 });
 test("worked example 2: friend, short, item with a lamp", () => {
   const r = compose({ rel: "friend", tone: "brief", type: "item", name: "Alex", you: "Taylor", thing: "the desk lamp" }, 0);
-  assert.equal(r.text, "Hi Alex,\n\nI really love the desk lamp. It was a thoughtful pick.\n\nLet us catch up soon.\n\nYour friend,\nTaylor");
+  assert.equal(r.text, "Hi Alex,\n\nI was touched by the desk lamp. It was a thoughtful pick.\n\nLet us catch up soon.\n\nYour friend,\nTaylor");
 });
 test("worked example 3: the detail sentence replaces the gift line in the short tone and is cleaned", () => {
   const r = compose({ rel: "friend", tone: "brief", type: "item", name: "Alex", you: "Taylor", thing: "desk lamp", detail: "it lights up my whole desk" }, 0);
-  assert.match(r.text, /I really love the desk lamp\. It lights up my whole desk\./);
+  assert.match(r.text, /I was touched by the desk lamp\. It lights up my whole desk\./);
   assert.doesNotMatch(r.text, /thoughtful pick/);
 });
 
@@ -146,7 +146,7 @@ test("every pool has its minimum size and every line is a clean US English sente
 });
 test("{thing} is never the subject of a verb and never followed by a pronoun (it can be plural)", () => {
   const all = [...Object.values(content.OPENERS).flat()];
-  for (const o of all) if (o.includes("{thing}")) assert.match(o, /(for \{thing\}[.,;]|Receiving \{thing\} made|love \{thing\}\.)/, o);
+  for (const o of all) if (o.includes("{thing}")) assert.match(o, /(for \{thing\}[.,;]|Receiving \{thing\} made|touched by \{thing\}\.)/, o);
   const text = JSON.stringify([content.GIFT_LINES, content.RELATIONSHIP_LINES, content.CLOSINGS, content.SIGNOFFS]);
   assert.doesNotMatch(text, /\{thing\}/);
 });
