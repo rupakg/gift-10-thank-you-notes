@@ -91,6 +91,11 @@ check(tones.size === 3, "three tones give three different notes");
 const types = new Set();
 for (const o of await ev(`[...document.querySelectorAll("#type option")].map(o => o.value)`)) { await setVal("#type", o); types.add(await noteText()); }
 check(types.size === 8, "eight gift types give eight different notes");
+const occTexts = new Set();
+for (const o of await ev(`[...document.querySelectorAll("#occasion option")].map(o => o.value)`)) { await setVal("#occasion", o); occTexts.add(await noteText()); }
+check(occTexts.size === 12, "twelve occasions (including None) give twelve different notes");
+await setVal("#occasion", "none");
+check((await ev(`document.querySelector('label[for="occasion"]').textContent`)).includes("occasion"), "occasion select is labeled");
 await pick("tone", "warm"); await setVal("#thing", "blue scarf"); await setVal("#detail", "i wore it to the party");
 const withDetail = await noteText();
 check(withDetail.includes("the blue scarf") && withDetail.includes("I wore it to the party."), "gift name gets an article and the detail is capitalized and ends with a period");

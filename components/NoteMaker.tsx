@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { compose, wordCount, LIMITS, RELATIONSHIPS, TONES, GIFT_TYPES } from "../lib/engine.mjs";
+import { compose, wordCount, LIMITS, RELATIONSHIPS, TONES, GIFT_TYPES, OCCASIONS } from "../lib/engine.mjs";
 
-type Fields = { rel: string; tone: string; type: string; name: string; you: string; thing: string; detail: string };
+type Fields = { rel: string; tone: string; type: string; occasion: string; name: string; you: string; thing: string; detail: string };
 
-const START: Fields = { rel: "friend", tone: "warm", type: "item", name: "", you: "", thing: "", detail: "" };
+const START: Fields = { rel: "friend", tone: "warm", type: "item", occasion: "none", name: "", you: "", thing: "", detail: "" };
 
 function Chips({ legend, name, options, value, onChange }: {
   legend: string; name: string; value: string; onChange: (v: string) => void;
@@ -80,6 +80,12 @@ export default function NoteMaker() {
             <label htmlFor="type">What kind of gift was it?</label>
             <select id="type" value={f.type} onChange={(e) => set("type")(e.target.value)}>
               {GIFT_TYPES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="occasion">What was the occasion? <span className="opt">(optional)</span></label>
+            <select id="occasion" value={f.occasion} onChange={(e) => set("occasion")(e.target.value)}>
+              {OCCASIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
           </div>
           <div className="pair">

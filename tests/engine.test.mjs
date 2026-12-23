@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   compose, cleanName, cleanThing, cleanDetail, pickIndex, variantCount, wordCount, LIMITS, NAME_PLACEHOLDER, YOU_PLACEHOLDER,
-  RELATIONSHIPS, TONES, GIFT_TYPES,
+  RELATIONSHIPS, TONES, GIFT_TYPES, OCCASIONS,
 } from "../lib/engine.mjs";
 import * as content from "../lib/content.mjs";
 import { audit } from "../scripts/audit.mjs";
@@ -19,15 +19,15 @@ test("scope: 10 relationships, 3 tones, 8 gift types", () => {
 // Hand-verified: these notes were read line by line against content.mjs (seed 0: salutation 0, opener 4, then the listed lines).
 test("worked example 1: grandparent, short, food", () => {
   const r = compose({ rel: "grandparent", tone: "brief", type: "food", name: "Nana", you: "Eli", thing: "the cookies" }, 0);
-  assert.equal(r.text, "Hi Nana,\n\nI really appreciate the cookies. A real treat.\n\nI cannot wait to see you.\n\nWith love,\nEli");
+  assert.equal(r.text, "Hi Nana,\n\nI really love the cookies. A real treat.\n\nI cannot wait to see you.\n\nWith love,\nEli");
 });
 test("worked example 2: friend, short, item with a lamp", () => {
   const r = compose({ rel: "friend", tone: "brief", type: "item", name: "Alex", you: "Taylor", thing: "the desk lamp" }, 0);
-  assert.equal(r.text, "Hi Alex,\n\nI really appreciate the desk lamp. It was a thoughtful pick.\n\nLet us catch up soon.\n\nYour friend,\nTaylor");
+  assert.equal(r.text, "Hi Alex,\n\nI really love the desk lamp. It was a thoughtful pick.\n\nLet us catch up soon.\n\nYour friend,\nTaylor");
 });
 test("worked example 3: the detail sentence replaces the gift line in the short tone and is cleaned", () => {
   const r = compose({ rel: "friend", tone: "brief", type: "item", name: "Alex", you: "Taylor", thing: "desk lamp", detail: "it lights up my whole desk" }, 0);
-  assert.match(r.text, /I really appreciate the desk lamp\. It lights up my whole desk\./);
+  assert.match(r.text, /I really love the desk lamp\. It lights up my whole desk\./);
   assert.doesNotMatch(r.text, /thoughtful pick/);
 });
 
@@ -93,23 +93,24 @@ test("unknown ids are refused", () => {
 test("all 240 combinations: no leftover braces, sensible length, sentence-final punctuation", () => {
   let n = 0;
   for (const r of RELATIONSHIPS) for (const t of TONES) for (const g of GIFT_TYPES) {
-    for (let s = 0; s < 6; s++) {
-      const { text } = compose({ rel: r.id, tone: t.id, type: g.id, name: "Sam", you: "Alex" }, s);
+    for (let s = 0; s < 6; s++) for (const o of OCCASIONS) {
+      if (o.id !== "none" && s > 2) continue;
+      const { text } = compose({ rel: r.id, tone: t.id, type: g.id, occasion: o.id, name: "Sam", you: "Alex" }, s);
       n++;
-      assert.doesNotMatch(text, /[{}]|undefined|NaN|\[object/, `${r.id}/${t.id}/${g.id}/${s}`);
+      assert.doesNotMatch(text, /[{}]|undefined|NaN|\[object/, `${r.id}/${t.id}/${g.id}/${o.id}/${s}`);
       const w = wordCount(text);
       const [lo, hi] = t.id === "brief" ? [10, 40] : [30, 110];
-      assert.ok(w >= lo && w <= hi, `${r.id}/${t.id}/${g.id}/${s}: ${w} words`);
+      assert.ok(w >= lo && w <= hi, `${r.id}/${t.id}/${g.id}/${o.id}/${s}: ${w} words`);
       const body = text.split("\n\n").slice(1, -1);
       for (const p of body) assert.match(p, /[.!?]$/);
       assert.ok(text.endsWith("\nAlex"));
     }
   }
-  assert.equal(n, 240 * 6);
+  assert.equal(n, 240 * (6 + 11 * 3));
 });
 test("wording audit: no stem repeats too often and no sentence repeats", () => {
-  const { problems, notes } = audit(8);
-  assert.equal(notes, 240 * 8);
+  const { problems, notes } = audit(8, 2);
+  assert.equal(notes, 240 * (8 + 11 * 2));
   assert.deepEqual(problems, []);
 });
 
@@ -145,7 +146,7 @@ test("every pool has its minimum size and every line is a clean US English sente
 });
 test("{thing} is never the subject of a verb and never followed by a pronoun (it can be plural)", () => {
   const all = [...Object.values(content.OPENERS).flat()];
-  for (const o of all) if (o.includes("{thing}")) assert.match(o, /(for \{thing\}[.,;]|Receiving \{thing\} made|appreciate \{thing\}\.)/, o);
+  for (const o of all) if (o.includes("{thing}")) assert.match(o, /(for \{thing\}[.,;]|Receiving \{thing\} made|love \{thing\}\.)/, o);
   const text = JSON.stringify([content.GIFT_LINES, content.RELATIONSHIP_LINES, content.CLOSINGS, content.SIGNOFFS]);
   assert.doesNotMatch(text, /\{thing\}/);
 });
@@ -178,4 +179,46 @@ test("sister, brother, boss and in-laws have their own lines, greetings, closing
       assert.equal(content.SIGNOFFS[rel][tone].length, 2);
     }
   }
+});
+
+test("occasion: None changes nothing, a real occasion adds one line after the opener", () => {
+  for (const tone of ["warm", "brief", "playful"]) {
+    for (let s = 0; s < 4; s++) {
+      assert.equal(compose({ ...base, tone, occasion: "none" }, s).text, compose({ ...base, tone }, s).text);
+    }
+  }
+  const plain = compose({ ...base, tone: "warm" }, 0);
+  const wed = compose({ ...base, tone: "warm", occasion: "wedding" }, 0);
+  assert.ok(wed.text.length > plain.text.length);
+  const line = content.OCCASION_LINES.wedding.warm[wed.picks.occ];
+  assert.ok(wed.paragraphs[1].includes(line));
+  assert.ok(wed.paragraphs[1].indexOf(line) > wed.paragraphs[1].indexOf("."), "the occasion line comes after the opener");
+  assert.equal(wed.text.replace(line + " ", ""), plain.text, "everything else in the note is unchanged by the occasion");
+});
+test("occasion: determinism, no repeat between versions, unknown ids refused", () => {
+  const i = { ...base, tone: "playful", occasion: "diwali" };
+  assert.equal(compose(i, 2).text, compose(i, 2).text);
+  for (let s = 1; s < 20; s++) assert.notEqual(compose(i, s - 1).picks.occ, compose(i, s).picks.occ);
+  assert.throws(() => compose({ ...base, occasion: "festivus" }));
+});
+test("occasion: 12 options, every real one has 3 warm, 3 playful and 2 short lines, all unique", () => {
+  assert.equal(OCCASIONS.length, 12);
+  assert.equal(OCCASIONS[0].id, "none");
+  const seen = new Set();
+  for (const o of OCCASIONS.slice(1)) {
+    const l = content.OCCASION_LINES[o.id];
+    assert.equal(l.warm.length, 3); assert.equal(l.playful.length, 3); assert.equal(l.brief.length, 2);
+    for (const line of [...l.warm, ...l.playful, ...l.brief]) { assert.ok(!seen.has(line), line); seen.add(line); }
+  }
+});
+test("occasion: the festival lines name the right festival and stay sincere", () => {
+  const re = { hanukkah: /Hanukkah/, kwanzaa: /Kwanzaa/, diwali: /Diwali|festival|lights/i };
+  for (const [id, rx] of Object.entries(re)) {
+    for (const tone of ["warm", "brief", "playful"]) assert.ok(content.OCCASION_LINES[id][tone].some((l) => rx.test(l)), `${id}/${tone}`);
+    for (const l of Object.values(content.OCCASION_LINES[id]).flat()) assert.doesNotMatch(l, /miracle|pagan|cult|exotic|whatever/i, l);
+  }
+});
+test("occasion: variants rise when an occasion is chosen", () => {
+  const a = variantCount({ ...base });
+  assert.equal(variantCount({ ...base, occasion: "birthday" }), a * 3);
 });
