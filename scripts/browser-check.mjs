@@ -55,6 +55,7 @@ check(await ev(`document.title.includes("Thank-You Notes")`), "title");
 for (const w of [320, 375, 414, 768, 1100]) {
   await size(w, 900); await open(BASE);
   check(await ev(NOHSCROLL), `${w}px: no horizontal scroll`);
+  check(await ev(`document.querySelectorAll('input[name="rel"]').length === 10`), `${w}px: ten relationship choices`);
   const small = await ev(SMALLTAPS); check(small.length === 0, `${w}px: tap targets >= 44px ${JSON.stringify(small)}`);
   const fs = await ev(`Math.min(...[...document.querySelectorAll("input[type=text], textarea, select")].map(t => parseFloat(getComputedStyle(t).fontSize)))`);
   check(fs >= 16, `${w}px: input font >= 16px (${fs})`);
@@ -82,8 +83,8 @@ const filled = await noteText();
 check(filled.startsWith("Dear Rosa,") || /^(Hello|Hi) Rosa,/.test(filled), "their name appears in the salutation: " + filled.split("\n")[0]);
 check(filled.trim().endsWith("Maya") && !filled.includes("["), "your name ends the note, no brackets left");
 const seen = new Set();
-for (const rel of ["grandparent", "auntuncle", "parent", "friend", "colleague", "teacher"]) { await pick("rel", rel); seen.add(await noteText()); }
-check(seen.size === 6, "six relationships give six different notes");
+for (const rel of ["grandparent", "parent", "sister", "brother", "inlaws", "auntuncle", "friend", "colleague", "boss", "teacher"]) { await pick("rel", rel); seen.add(await noteText()); }
+check(seen.size === 10, "ten relationships give ten different notes");
 const tones = new Set();
 for (const t of ["warm", "brief", "playful"]) { await pick("tone", t); tones.add(await noteText()); }
 check(tones.size === 3, "three tones give three different notes");

@@ -10,10 +10,10 @@ import { audit } from "../scripts/audit.mjs";
 
 const base = { rel: "friend", tone: "warm", type: "item", name: "Sam", you: "Alex" };
 
-test("scope: 6 relationships, 3 tones, gift types", () => {
-  assert.equal(RELATIONSHIPS.length, 6);
+test("scope: 10 relationships, 3 tones, 8 gift types", () => {
+  assert.equal(RELATIONSHIPS.length, 10);
   assert.equal(TONES.length, 3);
-  assert.ok(GIFT_TYPES.length >= 6);
+  assert.equal(GIFT_TYPES.length, 8);
 });
 
 // Hand-verified: these notes were read line by line against content.mjs (seed 0: salutation 0, opener 4, then the listed lines).
@@ -85,12 +85,12 @@ test("pickIndex stays in range and handles a pool of one", () => {
   assert.equal(pickIndex("k", 1, 9), 0);
 });
 test("unknown ids are refused", () => {
-  assert.throws(() => compose({ ...base, rel: "boss" }));
+  assert.throws(() => compose({ ...base, rel: "stranger" }));
   assert.throws(() => compose({ ...base, tone: "angry" }));
   assert.throws(() => compose({ ...base, type: "car" }));
 });
 
-test("all 144 combinations: no leftover braces, sensible length, sentence-final punctuation", () => {
+test("all 240 combinations: no leftover braces, sensible length, sentence-final punctuation", () => {
   let n = 0;
   for (const r of RELATIONSHIPS) for (const t of TONES) for (const g of GIFT_TYPES) {
     for (let s = 0; s < 6; s++) {
@@ -105,11 +105,11 @@ test("all 144 combinations: no leftover braces, sensible length, sentence-final 
       assert.ok(text.endsWith("\nAlex"));
     }
   }
-  assert.equal(n, 144 * 6);
+  assert.equal(n, 240 * 6);
 });
 test("wording audit: no stem repeats too often and no sentence repeats", () => {
   const { problems, notes } = audit(8);
-  assert.equal(notes, 144 * 8);
+  assert.equal(notes, 240 * 8);
   assert.deepEqual(problems, []);
 });
 
@@ -164,4 +164,18 @@ test("service worker only touches same-origin GET requests", () => {
   const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
   assert.match(sw, /req\.method !== "GET" \|\| new URL\(req\.url\)\.origin !== self\.location\.origin/);
   assert.doesNotMatch(sw, /https?:\/\//);
+});
+
+test("sister, brother, boss and in-laws have their own lines, greetings, closings and sign-offs", () => {
+  for (const rel of ["sister", "brother", "boss", "inlaws"]) {
+    for (const tone of ["warm", "playful"]) {
+      assert.equal(content.RELATIONSHIP_LINES[rel][tone].length, 3, `${rel}/${tone} lines`);
+      assert.equal(content.CLOSINGS[rel][tone].length, 3, `${rel}/${tone} closings`);
+    }
+    assert.equal(content.CLOSINGS[rel].brief.length, 2);
+    for (const tone of ["warm", "brief", "playful"]) {
+      assert.equal(content.SALUTATION_OVERRIDES[rel][tone].length, 3, `${rel}/${tone} greetings`);
+      assert.equal(content.SIGNOFFS[rel][tone].length, 2);
+    }
+  }
 });
