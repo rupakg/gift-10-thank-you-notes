@@ -42,6 +42,7 @@ node scripts/audit.mjs        # wording audit over every relationship, tone, gif
 npm run browser-check         # optional: drives headless Chrome against out/ (run npm run build first)
 node scripts/spot-check.mjs   # prints 10 sample notes
 node scripts/spot-check-occasions.mjs   # prints 24 notes for event occasions across the relationships
+node scripts/spot-check-fixes.mjs   # prints 21 notes for the cases fixed after review
 ```
 
 ## Files

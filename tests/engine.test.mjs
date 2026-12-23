@@ -6,7 +6,7 @@ import {
   RELATIONSHIPS, TONES, GIFT_TYPES, OCCASIONS,
 } from "../lib/engine.mjs";
 import * as content from "../lib/content.mjs";
-import { audit, auditLines, repeatedPhrases, WE, ONCE_ONLY, ALLOWED_WE_LINES } from "../scripts/audit.mjs";
+import { audit, auditLines, repeatedPhrases, sameOpeners, bodySentences, THANKS, GIFT_WORD, WE, ONCE_ONLY, ALLOWED_WE_LINES } from "../scripts/audit.mjs";
 
 const base = { rel: "friend", tone: "warm", type: "item", name: "Sam", you: "Alex" };
 
@@ -146,7 +146,7 @@ test("every pool has its minimum size and every line is a clean US English sente
 });
 test("{thing} is never the subject of a verb and never followed by a pronoun (it can be plural)", () => {
   const all = [...Object.values(content.OPENERS).flat()];
-  for (const o of all) if (o.includes("{thing}")) assert.match(o, /(for \{thing\}[.,;]|Receiving \{thing\} made|touched by \{thing\}\.)/, o);
+  for (const o of all) if (o.includes("{thing}")) assert.match(o, /(for \{thing\}[.,;]|with \{thing\}\.|touched by \{thing\}\.)/, o);
   const text = JSON.stringify([content.GIFT_LINES, content.RELATIONSHIP_LINES, content.CLOSINGS, content.SIGNOFFS]);
   assert.doesNotMatch(text, /\{thing\}/);
 });
@@ -320,4 +320,65 @@ test("no note repeats a joke word, a phrase or a stem (friend, Diwali, playful, 
     assert.deepEqual(repeatedPhrases(n), [], n);
     assert.ok(((n.match(/\bcredit\b/gi)) || []).length <= 1, n);
   }
+});
+
+// ---- Minor wording fixes from the second gate run (2026-12-23) ----
+test("occasion lines never say gift, so they fit help, an experience, food or a handmade item", () => {
+  const all = [];
+  const walk = (o) => { if (Array.isArray(o)) o.forEach((x) => (typeof x === "string" ? all.push(x) : walk(x))); else if (o && typeof o === "object") Object.values(o).forEach(walk); };
+  walk([content.OCCASION_LINES, content.OCCASION_BY_RELATIONSHIP]);
+  assert.ok(all.length > 100);
+  for (const l of all) assert.doesNotMatch(l, GIFT_WORD, l);
+  for (const type of ["help", "experience", "food", "handmade"]) for (const occasion of ["wedding", "housewarming", "graduation", "justbecause"]) {
+    for (const n of notesFor({ rel: "friend", tone: "playful", type, occasion }, 6)) assert.doesNotMatch(n.split("\n\n")[1].replace(/[^.!?]*\bthank you for[^.!?]*[.!?]/i, ""), /your gift/i, n);
+  }
+});
+test("a short note never says thanks twice", () => {
+  for (const r of RELATIONSHIPS) for (const g of GIFT_TYPES) for (const o of OCCASIONS) for (let s = 0; s < 5; s++) {
+    const { text } = compose({ rel: r.id, tone: "brief", type: g.id, occasion: o.id, name: "Sam", you: "Alex" }, s);
+    assert.ok((text.match(THANKS) || []).length <= 1, text);
+  }
+  assert.ok(("Thank you for your gift. You chose well. Thank you for believing in me.".match(THANKS) || []).length === 2); // the detector sees the old problem
+});
+test("no note opens two sentences with the same two words", () => {
+  assert.deepEqual(sameOpeners("Hi,\n\nI am so grateful for the lamp. I am so lucky to know you.\n\nLove,\nA"), ["i am"]);
+  assert.deepEqual(sameOpeners("Hi,\n\nI am so grateful for the lamp. You are so kind to me.\n\nLove,\nA"), []);
+  assert.deepEqual(bodySentences("Hi,\n\nOne two three four. Five six seven eight.\n\nLove,\nA"), ["One two three four.", "Five six seven eight."]);
+  for (const r of RELATIONSHIPS) for (const tone of ["warm", "playful", "brief"]) for (const g of GIFT_TYPES) for (let s = 0; s < 6; s++) {
+    assert.deepEqual(sameOpeners(compose({ rel: r.id, tone, type: g.id, name: "Sam", you: "Alex" }, s).text), [], `${r.id}/${tone}/${g.id}/${s}`);
+  }
+});
+test("openers read naturally for every gift type, named or not, singular or plural", () => {
+  const things = ["", "the blue scarf", "two mugs", "the socks", "what you made"];
+  for (const tone of ["warm", "brief", "playful"]) for (const g of GIFT_TYPES) for (const thing of things) for (let s = 0; s < 5; s++) {
+    const { paragraphs } = compose({ ...base, tone, type: g.id, thing }, s);
+    const first = paragraphs[1].split(/(?<=[.!?])\s/)[0];
+    assert.doesNotMatch(first, /^Receiving/);
+    assert.doesNotMatch(paragraphs[1], /\b(is|are|was|were) (a|an|the) (thank|week)/i);
+  }
+  const help = compose({ ...base, tone: "warm", type: "help" }, 0);
+  for (let s = 0; s < 10; s++) assert.doesNotMatch(compose({ ...base, tone: "warm", type: "help" }, s).text, /Receiving your time/);
+  assert.ok(help.text.length > 0);
+  assert.ok(content.OPENERS.warm.includes("You made my week with {thing}."));
+});
+test("the teacher joke no longer repeats itself", () => {
+  const all = JSON.stringify(content.RELATIONSHIP_LINES.teacher);
+  assert.doesNotMatch(all, /for good, and mostly for good/);
+  assert.match(all, /wisely/);
+});
+test("boss and colleague anniversaries fit a wedding and a work anniversary, and name neither", () => {
+  const wrong = /\b(married|marriage|spouse|husband|wife|partner|wedding|years together|honeymoon|career|job|promotion|company|team|office|work|hired|employer|boss)\b/i;
+  for (const rel of ["boss", "colleague"]) {
+    const set = content.OCCASION_BY_RELATIONSHIP.anniversary[rel];
+    for (const tone of ["warm", "playful", "brief"]) {
+      assert.ok(set[tone].length >= 2);
+      for (const l of set[tone]) { assert.doesNotMatch(l, wrong, l); assert.doesNotMatch(l, WE, l); }
+    }
+    for (const tone of ["warm", "playful", "brief"]) for (let s = 0; s < 6; s++) {
+      const { paragraphs } = compose({ ...base, rel, tone, occasion: "anniversary" }, s);
+      assert.ok(set[tone].some((l) => paragraphs[1].includes(l)), `${rel}/${tone}/${s}`);
+    }
+  }
+  // other relationships keep the standard anniversary lines
+  assert.ok(!("friend" in content.OCCASION_BY_RELATIONSHIP.anniversary));
 });

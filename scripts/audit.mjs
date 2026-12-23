@@ -31,6 +31,26 @@ export function repeatedPhrases(text) {
   return [...new Set(dup)];
 }
 
+/** Sentences in the body of a note (not the greeting or the sign-off). */
+export function bodySentences(text) {
+  const paras = text.split("\n\n");
+  return paras.slice(1, -1).flatMap((p) => p.split(/(?<=[.!?])\s+/)).map((x) => x.trim()).filter(Boolean);
+}
+/** Two sentences in one note that open with the same two words ("I am so ... I am so"). */
+export function sameOpeners(text) {
+  const seen = new Map();
+  const dup = [];
+  for (const sent of bodySentences(text)) {
+    const w = sent.toLowerCase().replace(/[^a-z' ]/g, " ").split(/\s+/).filter(Boolean);
+    if (w.length < 4) continue;
+    const k = w.slice(0, 2).join(" ");
+    if (seen.has(k)) dup.push(k); else seen.set(k, 1);
+  }
+  return [...new Set(dup)];
+}
+export const THANKS = /\bthank\w*/gi;
+export const GIFT_WORD = /\bgifts?\b/i;
+
 /** Checks on the wording tables themselves. */
 export function auditLines() {
   const problems = [];
@@ -39,6 +59,8 @@ export function auditLines() {
   for (const [occ, rels] of Object.entries(OCCASION_BY_RELATIONSHIP)) for (const [rel, tones] of Object.entries(rels)) for (const [tone, lines] of Object.entries(tones)) lists.push([`${occ}/${rel}/${tone}`, lines]);
   for (const [where, lines] of lists) for (const l of lines) {
     if (WE.test(l) && !ALLOWED_WE_LINES.includes(l)) problems.push(`${where}: "we/us/our" in an occasion line: ${l}`);
+    // The occasion line must fit help, an experience, food or a handmade item as well as a boxed present.
+    if (GIFT_WORD.test(l)) problems.push(`${where}: the word gift in an occasion line (it may not fit the gift type): ${l}`);
   }
   return problems;
 }
@@ -48,7 +70,7 @@ export const STEM_LIMITS = [
   [/\btreasure\w*/gi, 1], [/\bofficial\w*/gi, 1], [/\bfavorite\w*/gi, 2], [/\bthank\w*/gi, 3], [/\bkind\w*/gi, 2], [/\bpatien\w*/gi, 1], [/\bmean(s|t)?\b/gi, 2], [/\bcherish\w*/gi, 1],
 ];
 
-export function audit(versions = 12, occasionVersions = 3) {
+export function audit(versions = 12, occasionVersions = 6) {
   const problems = [];
   const words = { warm: [], brief: [], playful: [] };
   let notes = 0;
@@ -65,6 +87,9 @@ export function audit(versions = 12, occasionVersions = 3) {
       if (occ.id !== "none" && !SEASONAL_OCCASIONS.includes(occ.id) && SEASONAL_WORDS.test(text)) problems.push(`${label}: season, break or holiday wording on a ${occ.id} note`);
       const once = (text.match(ONCE_ONLY) || []).map((x) => x.toLowerCase().replace(/s$/, ""));
       if (once.length !== new Set(once).size) problems.push(`${label}: joke word used twice: ${once.join(", ")}`);
+      if (tone.id === "brief" && (text.match(THANKS) || []).length > 1) problems.push(`${label}: a short note says thanks twice`);
+      const so = sameOpeners(text);
+      if (so.length) problems.push(`${label}: two sentences open with "${so.join('", "')}"`);
       const rep = repeatedPhrases(text);
       if (rep.length) problems.push(`${label}: repeated phrase: ${rep.join(" | ")}`);
       const sentences = text.split(/(?<=[.!?;])\s+/).map((x) => x.toLowerCase().trim());
