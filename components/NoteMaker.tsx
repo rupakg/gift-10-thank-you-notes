@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { loadInputs, saveInputs, clearInputs, getStorage, isDefault, DEFAULTS } from "../lib/saved.mjs";
 import { compose, wordCount, LIMITS, RELATIONSHIPS, TONES, GIFT_TYPES, OCCASIONS } from "../lib/engine.mjs";
 
 type Fields = { rel: string; tone: string; type: string; occasion: string; name: string; you: string; thing: string; detail: string };
 
-const START: Fields = { rel: "friend", tone: "warm", type: "item", occasion: "none", name: "", you: "", thing: "", detail: "" };
+const START: Fields = { ...DEFAULTS };
 
 function Chips({ legend, name, options, value, onChange }: {
   legend: string; name: string; value: string; onChange: (v: string) => void;
@@ -35,8 +36,32 @@ export default function NoteMaker() {
   const [draft, setDraft] = useState<string | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const editor = useRef<HTMLTextAreaElement>(null);
+  // Saved inputs: restored once on load, then written after every change. "ready" stops the first render from wiping them.
+  const [ready, setReady] = useState(false);
+  const [canSave, setCanSave] = useState(true);
+  const [restored, setRestored] = useState(false);
   const fallbackRef = useRef<HTMLTextAreaElement>(null);
   const set = (k: keyof Fields) => (v: string) => { setF((p) => ({ ...p, [k]: v })); setStatus(""); setFallback(false); setConfirmReplace(false); };
+
+  useEffect(() => {
+    const storage = getStorage();
+    setCanSave(storage !== null);
+    const saved = loadInputs(storage);
+    if (saved) { setF(saved); setRestored(true); }
+    setReady(true);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const storage = getStorage();
+    setCanSave(storage !== null && saveInputs(storage, f));
+  }, [f, ready]);
+
+  function clearSaved() {
+    clearInputs(getStorage());
+    setF({ ...DEFAULTS });
+    setDraft(null); setConfirmReplace(false); setSeed(0); setFallback(false); setRestored(false);
+    setStatus("Saved inputs cleared and the form reset.");
+  }
 
   const note = useMemo(() => compose(f, seed), [f, seed]);
   const tone = TONES.find((t) => t.id === f.tone);
@@ -74,6 +99,14 @@ export default function NoteMaker() {
       <div className="bezel">
         <form className="card form" onSubmit={(e) => e.preventDefault()} aria-labelledby="form-title">
           <h2 id="form-title">Tell us about the gift</h2>
+          <div className="saved-bar">
+            <p className="help" id="saved-note">
+              {canSave
+                ? <>Your inputs stay on this device, in this browser, so they are here next time. They are never sent anywhere. {restored && "Restored from your last visit. "}</>
+                : <>Saving is turned off in this browser (private mode, for example), so your inputs will be gone when you close the page. They are never sent anywhere.</>}
+            </p>
+            <button type="button" className="btn btn--ghost btn--small" onClick={clearSaved} aria-describedby="saved-note">Clear saved inputs</button>
+          </div>
           <Chips legend="Who is it for?" name="rel" options={RELATIONSHIPS} value={f.rel} onChange={set("rel")} />
           <Chips legend="What tone?" name="tone" options={TONES} value={f.tone} onChange={set("tone")} />
           <div className="field">
@@ -142,7 +175,7 @@ export default function NoteMaker() {
           </div>
           <p className="status" role="status" aria-live="polite">{status}</p>
           {fallback && <textarea ref={fallbackRef} className="fallback" readOnly rows={8} aria-label="Note text to copy" value={text} />}
-          <p className="help">Nothing you type leaves your browser. Edit the note right in the box, and read it aloud once.</p>
+          <p className="help">Your note is never saved or sent anywhere. Edit it right in the box, and read it aloud once.</p>
         </div>
       </section>
     </div>

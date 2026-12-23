@@ -8,7 +8,7 @@ Part of the Playing Santa: Gifts Unwrapped series. Find every gift at the [Gifti
 
 Try it: [Thank-You Notes](https://gift-10-thank-you-notes.vercel.app/)
 
-**Nothing you type is saved or sent anywhere.** No accounts, ads, tracking or network calls. The notes are put together in your browser and the app works offline after the first visit.
+**Your inputs stay on this device, in your browser, and are never sent anywhere.** The app remembers what you last typed (relationship, tone, gift type, occasion, names, gift and detail) so it is there next time, and one button, **Clear saved inputs**, removes it. The note itself is never saved. No accounts, ads, tracking or network calls; the app works offline after the first visit.
 
 ## How to use
 

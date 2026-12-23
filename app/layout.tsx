@@ -9,7 +9,7 @@ import SiteFooter from "../components/SiteFooter";
 import RegisterSW from "../components/RegisterSW";
 
 const site = gift.appUrl || `https://gift-${String(gift.n).padStart(2, "0")}-${gift.slug}.vercel.app`; // the planned Vercel URL until appUrl is set in the series config
-const description = "Write a thank-you note in seconds: pick who it is for, the tone and the kind of gift. Free, works offline, nothing leaves your browser.";
+const description = "Write a thank-you note in seconds: pick who it is for, the tone and the kind of gift. Free, works offline, and your inputs stay on your device.";
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 

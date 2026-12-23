@@ -34,6 +34,7 @@ ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method === "Runtime.
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async (expr) => { const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails)); return r.result.result.value; };
 const open = async (url) => { await send("Page.navigate", { url: "about:blank" }); await sleep(100); await send("Page.navigate", { url }); await sleep(900); };
+const openFresh = async () => { await open(BASE); await ev("localStorage.clear()"); await open(BASE); };
 const size = (w, h = 800, mobile = w < 600) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile });
 const shot = async (name, full = false) => { await ev("window.scrollTo(0,0)"); await sleep(250); const r = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: full }); writeFileSync(join(out, name + ".png"), Buffer.from(r.result.data, "base64")); };
 await send("Page.enable"); await send("Runtime.enable");
@@ -47,13 +48,13 @@ const setVal = (sel, v) => ev(`(() => { const e = document.querySelector(${JSON.
 const pick = (name, value) => ev(`document.querySelector('input[name="${name}"][value="${value}"]').click()`);
 const clickText = (t) => ev(`[...document.querySelectorAll("button")].find(b => b.textContent.trim() === ${JSON.stringify(t)}).click()`);
 
-await open(BASE);
+await openFresh();
 check(pageErrors.length === 0, "no page errors on load " + JSON.stringify(pageErrors));
 check(await ev(`document.title.includes("Thank-You Notes")`), "title");
 
 // Layout at widths
 for (const w of [320, 375, 414, 768, 1100]) {
-  await size(w, 900); await open(BASE);
+  await size(w, 900); await openFresh();
   check(await ev(NOHSCROLL), `${w}px: no horizontal scroll`);
   check(await ev(`document.querySelectorAll('input[name="rel"]').length === 10`), `${w}px: ten relationship choices`);
   const small = await ev(SMALLTAPS); check(small.length === 0, `${w}px: tap targets >= 44px ${JSON.stringify(small)}`);
@@ -66,12 +67,12 @@ for (const w of [320, 375, 414, 768, 1100]) {
   check(await ev(NOHSCROLL), `${w}px: no horizontal scroll with the longest inputs`);
   check(await ev(`(() => { const r = document.getElementById("note-text").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`), `${w}px: note inside the screen`);
   await shot(`w${w}-long`, true);
-  await open(BASE); await setVal("#name", "Grandma Rosa"); await setVal("#you", "Maya"); await sleep(150);
+  await openFresh(); await setVal("#name", "Grandma Rosa"); await setVal("#you", "Maya"); await sleep(150);
   await shot(`w${w}`, true);
 }
 
 // Footer
-await size(375, 800); await open(BASE);
+await size(375, 800); await openFresh();
 check(await ev(`document.querySelector(".site-footer").textContent.includes(${JSON.stringify(CONFIG.disclaimer)})`), "footer shows the disclaimer constant");
 check(await ev(`!!document.querySelector(".site-footer a[href*='opensource.org']") && document.querySelector(".badge").textContent === "Gift 10" && [...document.querySelectorAll(".site-footer a")].some(a => a.textContent === "All the gifts" && a.href === ${JSON.stringify(CONFIG.hubUrl)})`), "footer: MIT link, Gift 10 badge (no total), hub link");
 
@@ -142,7 +143,7 @@ check(clip === shown.replace(/\n\n/g, "\n\n") && (await ev(`document.querySelect
 check(clip.includes("\n") && clip.endsWith("Maya"), "copied text keeps line breaks and the signature");
 
 // Keyboard
-await open(BASE);
+await openFresh();
 await ev(`document.querySelector('input[name="rel"]:checked').focus()`);
 await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 }); await sleep(150);
 check(await ev(`document.querySelector('input[name="rel"]:checked').value === "colleague"`), "arrow keys move through the relationship choices");
@@ -150,9 +151,9 @@ check(await ev(`(() => { const s = document.querySelector('input[name="rel"]:foc
 check(await ev(`(() => { const a = document.querySelector(".skip-link"); return !!a && a.getAttribute("href") === "#main"; })()`), "skip link present");
 
 // Reduced motion
-await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }); await open(BASE); await sleep(400);
+await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }); await openFresh(); await sleep(400);
 check(await ev(`document.getAnimations().filter(a => a.playState === "running").length === 0 && getComputedStyle(document.querySelector(".letter-wrap")).opacity === "1"`), "reduced motion: nothing animates, note fully visible");
-await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] }); await open(BASE);
+await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] }); await openFresh();
 check(await ev(`document.getAnimations().length >= 1`), "normal motion: the page animates in");
 
 // Print
@@ -160,8 +161,42 @@ await send("Emulation.setEmulatedMedia", { media: "print" }); await sleep(200);
 check(await ev(`getComputedStyle(document.querySelector(".form")).display === "none" && getComputedStyle(document.querySelector(".actions")).display === "none" && getComputedStyle(document.getElementById("note-text")).display !== "none"`), "print shows only the note");
 await send("Emulation.setEmulatedMedia", { media: "" });
 
+// Saved inputs
+const KEY = "thank-you-notes.inputs.v1";
+await openFresh();
+check(await ev(`localStorage.getItem(${JSON.stringify(KEY)}) === null`), "nothing is saved before anything is typed");
+await pick("rel", "boss"); await pick("tone", "playful"); await setVal("#type", "book"); await setVal("#occasion", "diwali");
+await setVal("#name", "Ms. Chen"); await setVal("#you", "Luis"); await setVal("#thing", "the atlas"); await setVal("#detail", "I read it on the train.");
+await setVal("#note-text", "MY EDITED NOTE TEXT");
+await sleep(200);
+const raw = await ev(`localStorage.getItem(${JSON.stringify(KEY)})`);
+check(!!raw && !raw.includes("MY EDITED NOTE") && JSON.parse(raw).fields.name === "Ms. Chen", "fields are saved and the edited note is not");
+await open(BASE); await sleep(300);
+check(await ev(`document.querySelector('input[name="rel"]:checked').value === "boss" && document.querySelector('input[name="tone"]:checked').value === "playful" && document.getElementById("type").value === "book" && document.getElementById("occasion").value === "diwali" && document.getElementById("name").value === "Ms. Chen" && document.getElementById("you").value === "Luis" && document.getElementById("thing").value === "the atlas" && document.getElementById("detail").value === "I read it on the train."`), "all eight fields are restored after a reload");
+check((await noteText()).startsWith("Hey there, Ms. Chen") || (await noteText()).includes("Ms. Chen"), "the restored note uses the restored names");
+check(!(await noteText()).includes("MY EDITED NOTE"), "the edited note is not restored");
+check(await ev(`document.getElementById("saved-note").textContent.includes("stay on this device") && document.getElementById("saved-note").textContent.includes("never sent anywhere")`), "the saved-inputs notice is visible and accurate");
+await clickText("Clear saved inputs"); await sleep(250);
+check(await ev(`localStorage.getItem(${JSON.stringify(KEY)}) === null && document.getElementById("name").value === "" && document.querySelector('input[name="rel"]:checked').value === "friend" && document.getElementById("occasion").value === "none"`), "Clear saved inputs wipes storage and resets the form");
+check((await ev(`document.querySelector(".status").textContent`)).includes("cleared"), "clearing announces itself");
+await open(BASE); await sleep(250);
+check(await ev(`document.getElementById("name").value === "" && localStorage.getItem(${JSON.stringify(KEY)}) === null`), "after clearing and reloading, nothing comes back");
+for (const bad of ["{not json", "null", '{"v":1,"fields":{"rel":"nope","name":123,"detail":"ok"}}']) {
+  await ev(`localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(bad)})`); await open(BASE); await sleep(250);
+  check(await ev(`!!document.getElementById("note-text").value && document.querySelector('input[name="rel"]:checked').value === "friend"`), "damaged saved data is ignored: " + bad.slice(0, 20));
+}
+await ev(`localStorage.clear()`);
+// Storage blocked (private mode): the app still works and says so
+const blocker = await send("Page.addScriptToEvaluateOnNewDocument", { source: `Object.defineProperty(window, "localStorage", { get() { throw new DOMException("blocked", "SecurityError"); } });` });
+await open(BASE); await sleep(300);
+check(await ev(`document.getElementById("saved-note").textContent.includes("Saving is turned off") && !!document.getElementById("note-text").value`), "with storage blocked the notice says saving is off and the app still works");
+await setVal("#name", "Rosa"); await sleep(150);
+check((await noteText()).includes("Rosa") && pageErrors.length === 0, "typing with storage blocked works and throws nothing");
+await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: blocker.result.identifier });
+await openFresh();
+
 // Offline reload
-await open(BASE); await sleep(1200);
+await openFresh(); await sleep(1200);
 const swState = await ev(`navigator.serviceWorker.getRegistration().then(r => !!(r && r.active))`);
 check(swState, "service worker is active");
 await sleep(800);

@@ -32,6 +32,9 @@
 @media (min-width: 600px) { .pair { grid-template-columns: 1fr 1fr; } }
 .help { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); max-width: none; }
 
+.saved-bar { display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-3) var(--space-4); border: 1px dashed var(--border); border-radius: var(--radius-md); background: var(--bg); }
+.saved-bar .help { margin: 0; }
+
 /* Choice chips (radio inputs, visually hidden, label is the 44px target) */
 .chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip { display: block; margin: 0; font-weight: 500; cursor: pointer; }
@@ -66,7 +69,7 @@ textarea.letter { display: block; width: 100%; max-width: 100%; resize: none; ov
 .fallback { width: 100%; margin-top: var(--space-3); font-family: var(--font-serif); }
 
 @media print {
-  .site-header, .site-footer, .hero, .form, .actions, .share, .status, .help, .skip-link { display: none !important; }
+  .site-header, .site-footer, .hero, .form, .saved-bar, .actions, .share, .status, .help, .skip-link { display: none !important; }
   .bezel, .card { border: 0; box-shadow: none; padding: 0; background: none; }
   .letter { border: 0; font-size: 14pt; overflow: visible; }
 }
