@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { compose, wordCount, LIMITS, RELATIONSHIPS, TONES, GIFT_TYPES } from "../lib/engine.mjs";
 
 type Fields = { rel: string; tone: string; type: string; name: string; you: string; thing: string; detail: string };
@@ -31,15 +31,35 @@ export default function NoteMaker() {
   const [seed, setSeed] = useState(0);
   const [status, setStatus] = useState("");
   const [fallback, setFallback] = useState(false);
+  // The edited text, or null while the note is still the generated one. Fields never overwrite it.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
   const fallbackRef = useRef<HTMLTextAreaElement>(null);
-  const set = (k: keyof Fields) => (v: string) => { setF((p) => ({ ...p, [k]: v })); setStatus(""); setFallback(false); };
+  const set = (k: keyof Fields) => (v: string) => { setF((p) => ({ ...p, [k]: v })); setStatus(""); setFallback(false); setConfirmReplace(false); };
 
   const note = useMemo(() => compose(f, seed), [f, seed]);
   const tone = TONES.find((t) => t.id === f.tone);
+  const dirty = draft !== null && draft !== note.text;
+  const text = draft ?? note.text;
+
+  // Grow the text box to fit the note (no inner scrollbar).
+  useEffect(() => {
+    const el = editor.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [text]);
+
+  function another() {
+    if (dirty && !confirmReplace) { setConfirmReplace(true); return; }
+    setDraft(null); setConfirmReplace(false); setSeed((s) => s + 1); setStatus(""); setFallback(false);
+  }
+  function reset() { setDraft(null); setConfirmReplace(false); setStatus("Back to the generated note."); setFallback(false); }
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(note.text);
+      await navigator.clipboard.writeText(text);
       setStatus("Note copied. Paste it into a card, a message or an email.");
       setFallback(false);
     } catch {
@@ -88,19 +108,35 @@ export default function NoteMaker() {
         <div className="card note-card">
           <div className="note-head">
             <h2 id="note-title">Your note</h2>
-            <p className="meta">{tone?.label} &middot; {wordCount(note.text)} words &middot; version {seed + 1}</p>
+            <p className="meta">{tone?.label} &middot; {wordCount(text)} words &middot; {dirty ? "edited" : `version ${seed + 1}`}</p>
           </div>
-          <div className="letter fx-fade-rise" key={seed}>
-            {note.paragraphs.map((p, i) => <p key={i} className={i === 0 ? "salutation" : i === note.paragraphs.length - 1 ? "signoff" : undefined}>{p}</p>)}
+          <div className="letter-wrap fx-fade-rise" key={seed}>
+            <label htmlFor="note-text" className="visually-hidden">Your note. You can edit it here.</label>
+            <textarea id="note-text" ref={editor} className="letter" spellCheck rows={8} value={text} onChange={(e) => { setDraft(e.target.value); setConfirmReplace(false); setStatus(""); setFallback(false); }} />
           </div>
-          {note.hasPlaceholder && <p className="help">Text in [brackets] is a field you left blank. Fill in the names above before you send it.</p>}
+          {dirty && (
+            <div className="edited" role="group" aria-label="You edited this note">
+              <p className="help">You edited this note. Changing the fields above will not change it, and Copy uses your text.</p>
+              <button type="button" className="btn btn--ghost btn--small" onClick={reset}>Reset to generated note</button>
+            </div>
+          )}
+          {confirmReplace && (
+            <div className="edited" role="alertdialog" aria-label="Replace your edits?">
+              <p className="help"><strong>Replace your edits with a new version?</strong> Your changes will be lost.</p>
+              <div className="actions">
+                <button type="button" className="btn btn--small" onClick={another}>Replace my edits</button>
+                <button type="button" className="btn btn--ghost btn--small" onClick={() => setConfirmReplace(false)}>Keep my edits</button>
+              </div>
+            </div>
+          )}
+          {note.hasPlaceholder && !dirty && <p className="help">Text in [brackets] is a field you left blank. Fill in the names above before you send it.</p>}
           <div className="actions">
             <button type="button" className="btn" onClick={copy}>Copy note</button>
-            <button type="button" className="btn btn--ghost" onClick={() => { setSeed((s) => s + 1); setStatus(""); setFallback(false); }}>Write another version</button>
+            <button type="button" className="btn btn--ghost" onClick={another}>Write another version</button>
           </div>
           <p className="status" role="status" aria-live="polite">{status}</p>
-          {fallback && <textarea ref={fallbackRef} className="fallback" readOnly rows={8} aria-label="Note text to copy" value={note.text} />}
-          <p className="help">Nothing you type leaves your browser. Read the note aloud once and change anything that does not sound like you.</p>
+          {fallback && <textarea ref={fallbackRef} className="fallback" readOnly rows={8} aria-label="Note text to copy" value={text} />}
+          <p className="help">Nothing you type leaves your browser. Edit the note right in the box, and read it aloud once.</p>
         </div>
       </section>
     </div>

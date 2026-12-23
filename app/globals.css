@@ -53,9 +53,11 @@
   background: var(--bg); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-md);
   padding: var(--space-5); font-family: var(--font-serif); font-size: var(--text-lg); line-height: 1.65; overflow-wrap: anywhere;
 }
-.letter p { margin: 0 0 var(--space-4); max-width: none; white-space: pre-line; }
-.letter p:last-child { margin-bottom: 0; }
-.letter .signoff { margin-top: var(--space-5); }
+textarea.letter { display: block; width: 100%; max-width: 100%; resize: none; overflow: hidden; white-space: pre-wrap; color: var(--text); min-height: 10rem; }
+.letter-wrap { display: block; }
+.edited { margin-top: var(--space-4); display: grid; gap: var(--space-3); justify-items: start; }
+.edited .help { margin: 0; }
+.edited .actions { margin-top: 0; }
 .actions { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
 .actions .btn { width: 100%; }
 @media (min-width: 600px) { .actions { grid-template-columns: repeat(2, max-content); } .actions .btn { width: auto; } }
@@ -66,5 +68,5 @@
 @media print {
   .site-header, .site-footer, .hero, .form, .actions, .share, .status, .help, .skip-link { display: none !important; }
   .bezel, .card { border: 0; box-shadow: none; padding: 0; background: none; }
-  .letter { border: 0; font-size: 14pt; }
+  .letter { border: 0; font-size: 14pt; overflow: visible; }
 }

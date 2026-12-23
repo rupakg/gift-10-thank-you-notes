@@ -42,7 +42,7 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
 
 const NOHSCROLL = `document.documentElement.scrollWidth <= window.innerWidth`;
 const SMALLTAPS = `[...document.querySelectorAll("button, select, input[type=text], textarea, .chip span, a.btn, .footer-links a, .site-brand")].filter(e => e.offsetParent && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.className || e.tagName)`;
-const noteText = () => ev(`[...document.querySelectorAll(".letter p")].map(p => p.textContent).join("\\n\\n")`);
+const noteText = () => ev(`document.getElementById("note-text").value`);
 const setVal = (sel, v) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const proto = e.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : e.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, "value").set.call(e, ${JSON.stringify(v)}); e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true })); })()`);
 const pick = (name, value) => ev(`document.querySelector('input[name="${name}"][value="${value}"]').click()`);
 const clickText = (t) => ev(`[...document.querySelectorAll("button")].find(b => b.textContent.trim() === ${JSON.stringify(t)}).click()`);
@@ -63,7 +63,7 @@ for (const w of [320, 375, 414, 768, 1100]) {
   await setVal("#thing", "https://example.com/" + "a".repeat(40)); await setVal("#detail", "word ".repeat(40) + "Z".repeat(60));
   await sleep(150);
   check(await ev(NOHSCROLL), `${w}px: no horizontal scroll with the longest inputs`);
-  check(await ev(`(() => { const r = document.querySelector(".letter").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`), `${w}px: note inside the screen`);
+  check(await ev(`(() => { const r = document.getElementById("note-text").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`), `${w}px: note inside the screen`);
   await shot(`w${w}-long`, true);
   await open(BASE); await setVal("#name", "Grandma Rosa"); await setVal("#you", "Maya"); await sleep(150);
   await shot(`w${w}`, true);
@@ -96,10 +96,32 @@ check(withDetail.includes("the blue scarf") && withDetail.includes("I wore it to
 const v1 = await noteText(); await clickText("Write another version"); const v2 = await noteText();
 check(v1 !== v2 && (await ev(`document.querySelector(".meta").textContent`)).includes("version 2"), "another version changes the note and counts up");
 
+// Edit in place
+await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+await send("Browser.grantPermissions", { origin: new URL(BASE).origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
+await setVal("#name", "Rosa"); await setVal("#you", "Maya"); await setVal("#detail", "");
+const gen = await noteText();
+check(await ev(`!!document.querySelector('label[for="note-text"]') && document.getElementById("note-text").tagName === "TEXTAREA"`), "note is a labeled text box");
+await setVal("#note-text", gen + "\nP.S. See you Sunday.");
+check(/edited/.test(await ev(`document.querySelector(".meta").textContent`)) && await ev(`[...document.querySelectorAll("button")].some(b => b.textContent === "Reset to generated note")`), "typing in the note marks it edited and offers Reset");
+await pick("rel", "parent"); await setVal("#thing", "red mug");
+check((await noteText()).endsWith("P.S. See you Sunday.") && (await noteText()).startsWith(gen.split("\n")[0]), "changing fields does not overwrite an edited note");
+await clickText("Write another version");
+check(await ev(`!!document.querySelector('[role=alertdialog]')`) && (await noteText()).endsWith("P.S. See you Sunday."), "another version while edited asks first and keeps the edits");
+await clickText("Keep my edits");
+check((await noteText()).endsWith("P.S. See you Sunday.") && await ev(`!document.querySelector('[role=alertdialog]')`), "Keep my edits closes the question");
+await clickText("Write another version"); await clickText("Replace my edits");
+check(!(await noteText()).includes("P.S.") && (await ev(`document.querySelector(".meta").textContent`)).includes("version 3"), "Replace my edits writes the next version");
+await setVal("#note-text", "My own words."); await clickText("Copy note"); await sleep(300);
+check((await ev(`navigator.clipboard.readText()`)) === "My own words.", "Copy uses the edited text");
+await clickText("Reset to generated note");
+check(!(await noteText()).includes("My own words") && (await ev(`document.querySelector(".meta").textContent`)).includes("version 3"), "Reset returns to the generated note");
+await pick("rel", "friend"); await setVal("#thing", ""); await setVal("#detail", "");
+
 // Hostile text is inert
 await setVal("#name", `<img src=x onerror="window.__pwn=1">`); await setVal("#detail", `<script>window.__pwn=1</script> {you} {name}`);
 await sleep(200);
-check(await ev(`!window.__pwn && !document.querySelector(".letter img, .letter script")`), "markup typed in the fields stays plain text");
+check(await ev(`!window.__pwn && !document.querySelector(".letter-wrap img, .letter-wrap script")`), "markup typed in the fields stays plain text");
 check((await noteText()).includes("{you} {name}"), "typed placeholders are not expanded");
 await setVal("#name", "Rosa"); await setVal("#detail", "");
 
@@ -123,13 +145,13 @@ check(await ev(`(() => { const a = document.querySelector(".skip-link"); return 
 
 // Reduced motion
 await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }); await open(BASE); await sleep(400);
-check(await ev(`document.getAnimations().filter(a => a.playState === "running").length === 0 && getComputedStyle(document.querySelector(".letter")).opacity === "1"`), "reduced motion: nothing animates, note fully visible");
+check(await ev(`document.getAnimations().filter(a => a.playState === "running").length === 0 && getComputedStyle(document.querySelector(".letter-wrap")).opacity === "1"`), "reduced motion: nothing animates, note fully visible");
 await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] }); await open(BASE);
 check(await ev(`document.getAnimations().length >= 1`), "normal motion: the page animates in");
 
 // Print
 await send("Emulation.setEmulatedMedia", { media: "print" }); await sleep(200);
-check(await ev(`getComputedStyle(document.querySelector(".form")).display === "none" && getComputedStyle(document.querySelector(".actions")).display === "none" && getComputedStyle(document.querySelector(".letter")).display !== "none"`), "print shows only the note");
+check(await ev(`getComputedStyle(document.querySelector(".form")).display === "none" && getComputedStyle(document.querySelector(".actions")).display === "none" && getComputedStyle(document.getElementById("note-text")).display !== "none"`), "print shows only the note");
 await send("Emulation.setEmulatedMedia", { media: "" });
 
 // Offline reload
@@ -139,7 +161,7 @@ check(swState, "service worker is active");
 await sleep(800);
 await send("Network.enable"); await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
 await send("Page.navigate", { url: BASE }); await sleep(1500);
-check(await ev(`!!document.querySelector(".letter") && document.querySelector(".letter").textContent.length > 50`), "offline reload still shows the app and a note");
+check(await ev(`!!document.getElementById("note-text") && document.getElementById("note-text").value.length > 50`), "offline reload still shows the app and a note");
 await pick("rel", "colleague"); const off = await noteText();
 check(off.length > 50 && /\n/.test(off), "offline: the notes still generate");
 await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
