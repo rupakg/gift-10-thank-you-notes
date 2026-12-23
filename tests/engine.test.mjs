@@ -6,7 +6,7 @@ import {
   RELATIONSHIPS, TONES, GIFT_TYPES, OCCASIONS,
 } from "../lib/engine.mjs";
 import * as content from "../lib/content.mjs";
-import { audit } from "../scripts/audit.mjs";
+import { audit, auditLines, repeatedPhrases, WE, ONCE_ONLY, ALLOWED_WE_LINES } from "../scripts/audit.mjs";
 
 const base = { rel: "friend", tone: "warm", type: "item", name: "Sam", you: "Alex" };
 
@@ -220,7 +220,9 @@ test("occasion: the festival lines name the right festival and stay sincere", ()
 });
 test("occasion: variants rise when an occasion is chosen", () => {
   const a = variantCount({ ...base });
-  assert.equal(variantCount({ ...base, occasion: "birthday" }), a * 3);
+  assert.equal(variantCount({ ...base, occasion: "holiday" }), a * 3);
+  // a birthday drops the season closings, so one closing fewer: 2 of 3 closings, times 3 occasion lines
+  assert.equal(variantCount({ ...base, occasion: "birthday" }), (a / 3) * 2 * 3);
 });
 
 test("web app manifest: complete, tokens colors, relative start for the static export, icons exist, worker precaches it", async () => {
@@ -244,4 +246,78 @@ test("web app manifest: complete, tokens colors, relative start for the static e
   assert.match(sw, /"\/manifest\.webmanifest"/);
   const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
   assert.match(layout, /manifest: "\/manifest\.webmanifest"/);
+});
+
+// ---- Regression tests for the gate findings of 2026-12-23 (wording that did not fit the relationship or the occasion) ----
+const notesFor = (input, versions = 8) => Array.from({ length: versions }, (_, s) => compose({ name: "Sam", you: "Alex", ...input }, s).text);
+
+test("occasion lines never say we, us or our (the writer may not be the host, the parent or the couple)", () => {
+  assert.deepEqual(auditLines(), []);
+  assert.equal(ALLOWED_WE_LINES.length, 0);
+  for (const tones of Object.values(content.OCCASION_LINES)) for (const lines of Object.values(tones)) for (const l of lines) assert.doesNotMatch(l, WE, l);
+  for (const rels of Object.values(content.OCCASION_BY_RELATIONSHIP)) for (const tones of Object.values(rels)) for (const lines of Object.values(tones)) for (const l of lines) assert.doesNotMatch(l, WE, l);
+});
+test("the audit's own detectors catch planted problems", () => {
+  assert.match("Celebrating with us was a joy", WE);
+  assert.match("We made it another year", WE);
+  assert.doesNotMatch("Your gift made the wedding brighter.", WE);
+  assert.ok(repeatedPhrases("I take all the credit. I think of you often. I will think of you daily.").includes("think of you"));
+  assert.deepEqual(repeatedPhrases("Thank you for the lamp. Thank you for everything."), []); // everyday phrase allowed
+  assert.equal((("I plan to take full credit. I am taking all the credit.").match(ONCE_ONLY) || []).length, 2);
+});
+test("guests and distant relationships get no attendance claims for weddings, babies, anniversaries and housewarmings", () => {
+  const banned = /\b(with us|celebrate with|our |we |us\b|guest experience|our new|made it another year)/i;
+  for (const occasion of ["wedding", "newbaby", "anniversary", "housewarming"]) {
+    for (const rel of ["boss", "teacher", "colleague", "grandparent", "sister", "brother", "friend", "auntuncle", "parent"]) {
+      for (const tone of ["warm", "brief", "playful"]) for (const type of ["item", "experience", "card"]) {
+        for (const n of notesFor({ rel, tone, type, occasion })) {
+          // the word "we" may only come from a closing the writer chose to keep, never from an occasion line
+          const occLines = [...(content.OCCASION_LINES[occasion][tone])];
+          for (const l of occLines) if (n.includes(l)) assert.doesNotMatch(l, banned, `${rel}/${tone}/${type}/${occasion}`);
+          assert.doesNotMatch(n, /with us|celebrate with us|guest experience|made it another year|our new family|our little one/i, `${rel}/${tone}/${type}/${occasion}: ${n}`);
+        }
+      }
+    }
+  }
+});
+test("in-laws and a wedding use the in-laws wording", () => {
+  const n = notesFor({ rel: "inlaws", tone: "warm", type: "item", occasion: "wedding" }, 6).join("\n");
+  assert.match(n, /family/);
+  const lines = content.OCCASION_BY_RELATIONSHIP.wedding.inlaws;
+  for (const tone of ["warm", "playful", "brief"]) assert.ok(lines[tone].length >= 2);
+  const c = compose({ ...base, rel: "inlaws", tone: "warm", occasion: "wedding" }, 0);
+  assert.ok(lines.warm.includes(content.OCCASION_LINES.wedding.warm[0]) === false);
+  assert.ok(lines.warm.some((l) => c.text.includes(l)));
+});
+test("season and break closings stay out of non-holiday occasions and stay in for holiday ones and for no occasion", () => {
+  for (const occasion of ["birthday", "wedding", "graduation", "newbaby", "anniversary", "housewarming", "justbecause"]) {
+    for (const rel of RELATIONSHIPS.map((r) => r.id)) for (const tone of ["warm", "brief", "playful"]) {
+      for (const n of notesFor({ rel, tone, type: "item", occasion }, 6)) {
+        assert.doesNotMatch(n, content.SEASONAL_WORDS, `${rel}/${tone}/${occasion}: ${n}`);
+      }
+    }
+  }
+  // boss, new baby, short note must not end with a break wish (the gate example)
+  for (const n of notesFor({ rel: "boss", tone: "brief", type: "item", occasion: "newbaby" }, 10)) assert.doesNotMatch(n, /break|season/i);
+  // holiday-style occasions and None keep the full closing pools
+  const full = content.CLOSINGS.colleague.warm;
+  const seasonal = full.filter((l) => content.SEASONAL_WORDS.test(l));
+  assert.ok(seasonal.length > 0);
+  const seen = new Set();
+  for (let s = 0; s < 12; s++) { const r = compose({ ...base, rel: "colleague", tone: "warm", occasion: "none" }, s); seen.add(content.CLOSINGS.colleague.warm[r.picks.close]); }
+  assert.equal(seen.size, full.length, "None still uses every closing");
+  const seen2 = new Set();
+  for (let s = 0; s < 12; s++) { const r = compose({ ...base, rel: "colleague", tone: "warm", occasion: "holiday" }, s); seen2.add(content.CLOSINGS.colleague.warm[r.picks.close]); }
+  assert.equal(seen2.size, full.length, "a holiday keeps every closing");
+});
+test("None is byte-identical to leaving the occasion out, for every relationship, tone and version", () => {
+  for (const r of RELATIONSHIPS) for (const tone of ["warm", "brief", "playful"]) for (let s = 0; s < 4; s++) {
+    assert.equal(compose({ ...base, rel: r.id, tone, occasion: "none" }, s).text, compose({ ...base, rel: r.id, tone }, s).text);
+  }
+});
+test("no note repeats a joke word, a phrase or a stem (friend, Diwali, playful, every gift type)", () => {
+  for (const type of GIFT_TYPES.map((g) => g.id)) for (const n of notesFor({ rel: "friend", tone: "playful", type, occasion: "diwali" }, 6)) {
+    assert.deepEqual(repeatedPhrases(n), [], n);
+    assert.ok(((n.match(/\bcredit\b/gi)) || []).length <= 1, n);
+  }
 });

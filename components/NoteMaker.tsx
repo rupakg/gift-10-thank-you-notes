@@ -141,9 +141,10 @@ export default function NoteMaker() {
           </div>
           <div className="field">
             <label htmlFor="occasion">What was the occasion? <span className="opt">(optional)</span></label>
-            <select id="occasion" value={f.occasion} onChange={(e) => set("occasion")(e.target.value)}>
+            <select id="occasion" aria-describedby="occasion-help" value={f.occasion} onChange={(e) => set("occasion")(e.target.value)}>
               {OCCASIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
+            <p id="occasion-help" className="help">Choose the event the gift was for. The extra line is written so it fits whoever gave the gift, whether or not they were there.</p>
           </div>
           <div className="pair">
             <div className="field">

@@ -1,6 +1,47 @@
 // Wording audit over every combination and the first 12 versions of each. Run: node scripts/audit.mjs
 // Flags notes that repeat a stem too often (grateful x3 reads like a template) or repeat a whole sentence.
 import { compose, RELATIONSHIPS, TONES, GIFT_TYPES, OCCASIONS, wordCount } from "../lib/engine.mjs";
+import { OCCASION_LINES, OCCASION_BY_RELATIONSHIP, SEASONAL_OCCASIONS, SEASONAL_WORDS } from "../lib/content.mjs";
+
+// Occasion lines are shared by people who may not be part of the event, so they may not say we, us or our.
+// Add a line here (exact text) only after deciding that every relationship it can reach can say it.
+export const ALLOWED_WE_LINES = [];
+export const WE = /\b(we|we're|we've|us|our|ours|ourselves)\b/i;
+
+// Words that make a joke or an image. One use per note is a joke; two is a tic.
+// Everyday phrases that may appear twice in a note (an opener and a closing both say "thank you for", and so on).
+export const BOILERPLATE = new Set(["thank you for", "looking forward to", "look forward to", "wishing you a", "or at least", "i would like",
+  "me thank you", "to me thank", "you for being", "the kind of", "one of the", "the rest of", "and a very", "rest assured i", "assured i will", "and i hope",
+  "not saying you", "saying you are"]);
+export const ONCE_ONLY = /\b(credit|snacks?|coffee|dessert|trophy|medal|couch|casserole|latke|tassel|cookies?|parade|donuts?|hugs?)\b/gi;
+const STOP = new Set("i you and the a an to of it is am are my me your that for in will with be so as at on or but not this we our us can do have has had was were".split(" "));
+
+/** Phrases (three words in a row, not all small words) that appear twice in one note. */
+export function repeatedPhrases(text) {
+  const words = text.toLowerCase().replace(/[^a-z' \n-]/g, " ").split(/\s+/).filter(Boolean);
+  const seen = new Map();
+  const dup = [];
+  for (let i = 0; i + 2 < words.length; i++) {
+    const g = words.slice(i, i + 3);
+    if (g.every((w) => STOP.has(w))) continue;
+    const k = g.join(" ");
+    if (BOILERPLATE.has(k)) continue;
+    if (seen.has(k)) dup.push(k); else seen.set(k, i);
+  }
+  return [...new Set(dup)];
+}
+
+/** Checks on the wording tables themselves. */
+export function auditLines() {
+  const problems = [];
+  const lists = [];
+  for (const [occ, tones] of Object.entries(OCCASION_LINES)) for (const [tone, lines] of Object.entries(tones)) lists.push([`${occ}/${tone}`, lines]);
+  for (const [occ, rels] of Object.entries(OCCASION_BY_RELATIONSHIP)) for (const [rel, tones] of Object.entries(rels)) for (const [tone, lines] of Object.entries(tones)) lists.push([`${occ}/${rel}/${tone}`, lines]);
+  for (const [where, lines] of lists) for (const l of lines) {
+    if (WE.test(l) && !ALLOWED_WE_LINES.includes(l)) problems.push(`${where}: "we/us/our" in an occasion line: ${l}`);
+  }
+  return problems;
+}
 
 export const STEM_LIMITS = [
   [/\bgrat\w*/gi, 2], [/\bgenerous\w*/gi, 2], [/\bappreciat\w*/gi, 2], [/\bthought\w*/gi, 2], [/\bspecial\w*/gi, 1],
@@ -21,11 +62,16 @@ export function audit(versions = 12, occasionVersions = 3) {
         const m = text.match(re) || [];
         if (m.length > max) problems.push(`${label}: "${m.join(", ")}" x${m.length}`);
       }
+      if (occ.id !== "none" && !SEASONAL_OCCASIONS.includes(occ.id) && SEASONAL_WORDS.test(text)) problems.push(`${label}: season, break or holiday wording on a ${occ.id} note`);
+      const once = (text.match(ONCE_ONLY) || []).map((x) => x.toLowerCase().replace(/s$/, ""));
+      if (once.length !== new Set(once).size) problems.push(`${label}: joke word used twice: ${once.join(", ")}`);
+      const rep = repeatedPhrases(text);
+      if (rep.length) problems.push(`${label}: repeated phrase: ${rep.join(" | ")}`);
       const sentences = text.split(/(?<=[.!?;])\s+/).map((x) => x.toLowerCase().trim());
       if (new Set(sentences).size !== sentences.length) problems.push(`${label}: repeated sentence`);
     }
   }
-  return { notes, problems, words };
+  return { notes, problems: [...auditLines(), ...problems], words };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

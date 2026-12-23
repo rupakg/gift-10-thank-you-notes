@@ -15,7 +15,7 @@ Try it: [Thank-You Notes](https://gift-10-thank-you-notes.vercel.app/)
 1. Under **Who is it for?**, choose Grandparent, Parent, Sister, Brother, In-laws, Aunt or uncle, Friend, Colleague, Boss, or Teacher or mentor.
 2. Under **What tone?**, choose **Warm** (a short heartfelt note), **Short and simple** (three or four lines) or **Playful** (light and a little funny).
 3. Under **What kind of gift was it?**, pick the closest match: a thoughtful gift, gift card or money, something handmade or homemade, an experience or tickets, clothing or an accessory, a book, food or drink, or your time, help or hospitality.
-4. Optional: under **What was the occasion?**, pick Birthday, Holiday or Christmas, Hanukkah, Kwanzaa, Diwali or Festival of Lights, Wedding, Graduation, New baby, Anniversary, Housewarming or Just because. **None** leaves the occasion out.
+4. Optional: under **What was the occasion?**, pick Birthday, Holiday or Christmas, Hanukkah, Kwanzaa, Diwali or Festival of Lights, Wedding, Graduation, New baby, Anniversary, Housewarming or Just because. Choose the event the gift was for; the extra line is written to fit whoever gave the gift. **None** leaves the occasion out.
 5. Type **Their name** and **Your name**. If you leave a name blank, the note shows [Name] or [Your name] so you can see what is left to fill in.
 6. Optional: in **What was it?** write the gift in a few words, such as "the blue scarf". In **One detail, in your own words**, write one specific sentence, such as how you used the gift. A real detail is what makes the note sound like you.
 7. Read **Your note**. Press **Write another version** for a different wording. Changing the fields updates the note at once.
@@ -41,6 +41,7 @@ npm run check                 # repo check: LICENSE, README, disclaimer, no thir
 node scripts/audit.mjs        # wording audit over every relationship, tone, gift type, occasion and version
 npm run browser-check         # optional: drives headless Chrome against out/ (run npm run build first)
 node scripts/spot-check.mjs   # prints 10 sample notes
+node scripts/spot-check-occasions.mjs   # prints 24 notes for event occasions across the relationships
 ```
 
 ## Files

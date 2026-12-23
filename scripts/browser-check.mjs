@@ -96,7 +96,7 @@ const occTexts = new Set();
 for (const o of await ev(`[...document.querySelectorAll("#occasion option")].map(o => o.value)`)) { await setVal("#occasion", o); occTexts.add(await noteText()); }
 check(occTexts.size === 12, "twelve occasions (including None) give twelve different notes");
 await setVal("#occasion", "none");
-check((await ev(`document.querySelector('label[for="occasion"]').textContent`)).includes("occasion"), "occasion select is labeled");
+check((await ev(`document.querySelector('label[for="occasion"]').textContent`)).includes("occasion") && (await ev(`document.getElementById("occasion").getAttribute("aria-describedby")`)) === "occasion-help" && (await ev(`document.getElementById("occasion-help").textContent`)).includes("event the gift was for"), "occasion select is labeled and has its hint");
 await pick("tone", "warm"); await setVal("#thing", "blue scarf"); await setVal("#detail", "i wore it to the party");
 const withDetail = await noteText();
 check(withDetail.includes("the blue scarf") && withDetail.includes("I wore it to the party."), "gift name gets an article and the detail is capitalized and ends with a period");
