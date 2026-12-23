@@ -6,7 +6,7 @@ import {
   RELATIONSHIPS, TONES, GIFT_TYPES, OCCASIONS,
 } from "../lib/engine.mjs";
 import * as content from "../lib/content.mjs";
-import { audit, auditLines, repeatedPhrases, sameOpeners, bodySentences, THANKS, GIFT_WORD, WE, ONCE_ONLY, ALLOWED_WE_LINES } from "../scripts/audit.mjs";
+import { audit, auditLines, repeatedPhrases, repeatedBigrams, loveEcho, thanksAcrossParagraphs, sameOpeners, bodySentences, THANKS, GIFT_WORD, WE, ONCE_ONLY, ALLOWED_WE_LINES } from "../scripts/audit.mjs";
 
 const base = { rel: "friend", tone: "warm", type: "item", name: "Sam", you: "Alex" };
 
@@ -19,7 +19,7 @@ test("scope: 10 relationships, 3 tones, 8 gift types", () => {
 // Hand-verified: these notes were read line by line against content.mjs (seed 0: salutation 0, opener 4, then the listed lines).
 test("worked example 1: grandparent, short, food", () => {
   const r = compose({ rel: "grandparent", tone: "brief", type: "food", name: "Nana", you: "Eli", thing: "the cookies" }, 0);
-  assert.equal(r.text, "Hi Nana,\n\nI was touched by the cookies. A real treat.\n\nI cannot wait to see you.\n\nWith love,\nEli");
+  assert.equal(r.text, "Hi Nana,\n\nI was touched by the cookies. A real treat.\n\nI cannot wait to see you.\n\nWarmly,\nEli");
 });
 test("worked example 2: friend, short, item with a lamp", () => {
   const r = compose({ rel: "friend", tone: "brief", type: "item", name: "Alex", you: "Taylor", thing: "the desk lamp" }, 0);
@@ -381,4 +381,39 @@ test("boss and colleague anniversaries fit a wedding and a work anniversary, and
   }
   // other relationships keep the standard anniversary lines
   assert.ok(!("friend" in content.OCCASION_BY_RELATIONSHIP.anniversary));
+});
+
+// ---- Notes A and B from the third gate run (2026-12-23) ----
+test("love echo: detectors see the old problem and no short note says love in its body line and its sign-off", () => {
+  assert.equal(loveEcho("Hi Mom,\n\nThank you for your gift.\n\nLove you.\n\nLove,\nAlex"), true);
+  assert.equal(loveEcho("Hi Nana,\n\nThinking of you and sending love.\n\nWith love,\nEli"), true);
+  assert.equal(loveEcho("Hi Mom,\n\nLove you.\n\nAlways,\nAlex"), false);
+  for (const r of RELATIONSHIPS) for (const g of GIFT_TYPES) for (const o of OCCASIONS) for (let s = 0; s < 8; s++) {
+    const { text } = compose({ rel: r.id, tone: "brief", type: g.id, occasion: o.id, name: "Sam", you: "Alex" }, s);
+    assert.equal(loveEcho(text), false, text);
+  }
+});
+test("love echo: the short sign-offs for parent, brother, sister, aunt or uncle, grandparent and in-laws do not say love", () => {
+  for (const rel of ["parent", "brother", "sister", "auntuncle", "grandparent", "inlaws"]) {
+    for (const l of content.SIGNOFFS[rel].brief) assert.doesNotMatch(l, /lov/i, `${rel}: ${l}`);
+    assert.equal(content.SIGNOFFS[rel].brief.length, 2);
+  }
+});
+test("thanks across paragraphs: no warm note thanks in the opening and again in the closing paragraph", () => {
+  assert.equal(thanksAcrossParagraphs("Dear A,\n\nThank you so much for the lamp.\n\nThank you for being you.\n\nLove,\nB"), true);
+  assert.equal(thanksAcrossParagraphs("Dear A,\n\nThank you so much for the lamp.\n\nI hope to see you soon.\n\nLove,\nB"), false);
+  for (const r of RELATIONSHIPS) for (const g of GIFT_TYPES) for (const o of OCCASIONS) for (let s = 0; s < 12; s++) {
+    const { text } = compose({ rel: r.id, tone: "warm", type: g.id, occasion: o.id, name: "Sam", you: "Alex" }, s);
+    assert.equal(thanksAcrossParagraphs(text), false, text);
+  }
+  assert.ok(!JSON.stringify(content.CLOSINGS.friend).includes("thank you for being you"));
+});
+test("a subject and a distinctive verb never repeat in one note (I accept ... I accept)", () => {
+  assert.deepEqual(repeatedBigrams("I accept payment in coffee. I accept surprises."), ["i accept"]);
+  assert.deepEqual(repeatedBigrams("I accept payment. You deserve it."), []);
+  for (const type of GIFT_TYPES.map((g) => g.id)) for (const o of OCCASIONS) for (let s = 0; s < 12; s++) {
+    const { text } = compose({ rel: "colleague", tone: "playful", type, occasion: o.id, name: "Dana", you: "Alex" }, s);
+    assert.deepEqual(repeatedBigrams(text), [], text);
+    assert.ok(((text.match(/\bI accept\b/g)) || []).length <= 1, text);
+  }
 });

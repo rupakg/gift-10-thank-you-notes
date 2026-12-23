@@ -43,6 +43,7 @@ npm run browser-check         # optional: drives headless Chrome against out/ (r
 node scripts/spot-check.mjs   # prints 10 sample notes
 node scripts/spot-check-occasions.mjs   # prints 24 notes for event occasions across the relationships
 node scripts/spot-check-fixes.mjs   # prints 21 notes for the cases fixed after review
+node scripts/spot-check-ab.mjs   # prints 18 notes for short notes with love twice, warm friend closings and playful colleague notes
 ```
 
 ## Files

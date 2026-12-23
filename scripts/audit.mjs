@@ -48,6 +48,36 @@ export function sameOpeners(text) {
   }
   return [...new Set(dup)];
 }
+/** A subject and a distinctive verb ("I accept", "you deserve") used twice in one note: a repeated joke or tic. */
+const BIGRAM_OK = new Set(["i appreciate", "you deserve"]);
+export function repeatedBigrams(text) {
+  const words = text.toLowerCase().replace(/[^a-z' \n-]/g, " ").split(/\s+/).filter(Boolean);
+  const seen = new Set();
+  const dup = [];
+  for (let i = 0; i + 1 < words.length; i++) {
+    if (!["i", "you", "we"].includes(words[i]) || words[i + 1].length < 5 || STOP.has(words[i + 1])) continue;
+    const k = `${words[i]} ${words[i + 1]}`;
+    if (BIGRAM_OK.has(k)) continue;
+    if (seen.has(k)) dup.push(k); else seen.add(k);
+  }
+  return [...new Set(dup)];
+}
+
+/** A brief note says love in its last body line and again in its sign-off ("Love you." then "Love,"). */
+export function loveEcho(text) {
+  const paras = text.split("\n\n");
+  if (paras.length < 3) return false;
+  const body = paras[paras.length - 2];
+  const sign = paras[paras.length - 1].split("\n")[0];
+  return /\blov\w*/i.test(body) && /\blov\w*/i.test(sign);
+}
+
+/** A warm note says thank you in its opening paragraph and again in its closing paragraph. */
+export function thanksAcrossParagraphs(text) {
+  const paras = text.split("\n\n");
+  if (paras.length < 4) return false;
+  return /\bthank you\b/i.test(paras[1]) && /\bthank you\b/i.test(paras[2]);
+}
 export const THANKS = /\bthank\w*/gi;
 export const GIFT_WORD = /\bgifts?\b/i;
 
@@ -90,6 +120,10 @@ export function audit(versions = 12, occasionVersions = 6) {
       if (tone.id === "brief" && (text.match(THANKS) || []).length > 1) problems.push(`${label}: a short note says thanks twice`);
       const so = sameOpeners(text);
       if (so.length) problems.push(`${label}: two sentences open with "${so.join('", "')}"`);
+      if (tone.id === "brief" && loveEcho(text)) problems.push(`${label}: love in the last body line and in the sign-off`);
+      if (tone.id === "warm" && thanksAcrossParagraphs(text)) problems.push(`${label}: thank you in the opening and again in the closing paragraph`);
+      const bi = repeatedBigrams(text);
+      if (bi.length) problems.push(`${label}: two-word phrase twice: ${bi.join(" | ")}`);
       const rep = repeatedPhrases(text);
       if (rep.length) problems.push(`${label}: repeated phrase: ${rep.join(" | ")}`);
       const sentences = text.split(/(?<=[.!?;])\s+/).map((x) => x.toLowerCase().trim());
