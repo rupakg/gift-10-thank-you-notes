@@ -417,3 +417,12 @@ test("a subject and a distinctive verb never repeat in one note (I accept ... I 
     assert.ok(((text.match(/\bI accept\b/g)) || []).length <= 1, text);
   }
 });
+
+test("every relationship has an example name for the Their name placeholder", () => {
+  const seen = new Set();
+  for (const r of content.RELATIONSHIPS) {
+    assert.ok(r.nameExample && r.nameExample.length <= 20, r.id);
+    seen.add(r.nameExample);
+  }
+  assert.equal(seen.size, content.RELATIONSHIPS.length);
+});

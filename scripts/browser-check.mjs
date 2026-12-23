@@ -167,6 +167,7 @@ await openFresh();
 await ev(`document.querySelector('input[name="rel"]:checked').focus()`);
 await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 }); await sleep(150);
 check(await ev(`document.querySelector('input[name="rel"]:checked').value === "colleague"`), "arrow keys move through the relationship choices");
+check(await ev(`document.getElementById("name").placeholder === "Dana"`), "Their name placeholder follows the relationship (colleague shows Dana)");
 check(await ev(`(() => { const s = document.querySelector('input[name="rel"]:focus-visible + span'); return !!s && getComputedStyle(s).outlineStyle !== "none"; })()`), "focused choice shows a visible focus ring");
 check(await ev(`(() => { const a = document.querySelector(".skip-link"); return !!a && a.getAttribute("href") === "#main"; })()`), "skip link present");
 

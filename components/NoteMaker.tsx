@@ -64,6 +64,7 @@ export default function NoteMaker() {
   }
 
   const note = useMemo(() => compose(f, seed), [f, seed]);
+  const nameExample = (RELATIONSHIPS.find((r) => r.id === f.rel) as { nameExample?: string } | undefined)?.nameExample ?? "Grandma Rosa";
   const tone = TONES.find((t) => t.id === f.tone);
   const dirty = draft !== null && draft !== note.text;
   const text = draft ?? note.text;
@@ -149,7 +150,7 @@ export default function NoteMaker() {
           <div className="pair">
             <div className="field">
               <label htmlFor="name">Their name</label>
-              <input id="name" type="text" autoComplete="off" maxLength={LIMITS.name} placeholder="Grandma Rosa" value={f.name} onChange={(e) => set("name")(e.target.value)} />
+              <input id="name" type="text" autoComplete="off" maxLength={LIMITS.name} placeholder={nameExample} value={f.name} onChange={(e) => set("name")(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="you">Your name</label>
