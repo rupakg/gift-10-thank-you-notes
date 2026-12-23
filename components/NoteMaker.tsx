@@ -124,14 +124,6 @@ export default function NoteMaker() {
       <div className="bezel">
         <form className="card form" onSubmit={(e) => e.preventDefault()} aria-labelledby="form-title">
           <h2 id="form-title">Tell us about the gift</h2>
-          <div className="saved-bar">
-            <p className="help" id="saved-note">
-              {canSave
-                ? <>Your inputs stay on this device, in this browser, so they are here next time. They are never sent anywhere. {restored && "Restored from your last visit. "}</>
-                : <>Saving is turned off in this browser (private mode, for example), so your inputs will be gone when you close the page. They are never sent anywhere.</>}
-            </p>
-            <button type="button" className="btn btn--ghost btn--small" onClick={clearSaved} aria-describedby="saved-note">Clear saved inputs</button>
-          </div>
           <Chips legend="Who is it for?" name="rel" options={RELATIONSHIPS} value={f.rel} onChange={set("rel")} />
           <Chips legend="What tone?" name="tone" options={TONES} value={f.tone} onChange={set("tone")} />
           <div className="field">
@@ -168,6 +160,17 @@ export default function NoteMaker() {
           </div>
         </form>
       </div>
+
+      <aside className="saved-panel" aria-label="Saved inputs">
+        <div className="saved-bar">
+          <p className="help" id="saved-note">
+            {canSave
+              ? <>Your inputs stay on this device, in this browser, so they are here next time. They are never sent anywhere. {restored && "Restored from your last visit. "}</>
+              : <>Saving is turned off in this browser (private mode, for example), so your inputs will be gone when you close the page. They are never sent anywhere.</>}
+          </p>
+          <button type="button" className="btn btn--ghost btn--small" onClick={clearSaved} aria-describedby="saved-note">Clear saved inputs</button>
+        </div>
+      </aside>
 
       <section className="bezel" aria-labelledby="note-title">
         <div className="card note-card">

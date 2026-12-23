@@ -34,6 +34,9 @@
 
 .saved-bar { display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-3) var(--space-4); border: 1px dashed var(--border); border-radius: var(--radius-md); background: var(--bg); }
 .saved-bar .help { margin: 0; }
+.saved-panel { margin: 0; }
+.saved-panel .saved-bar { border: 0; border-radius: var(--radius-md); background: var(--accent-soft); padding: var(--space-3) var(--space-4); }
+@media (min-width: 600px) { .saved-panel .saved-bar { grid-template-columns: 1fr auto; align-items: center; justify-items: stretch; } .saved-panel .saved-bar .btn { justify-self: end; } }
 
 /* Choice chips (radio inputs, visually hidden, label is the 44px target) */
 .chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -69,7 +72,7 @@ textarea.letter { display: block; width: 100%; max-width: 100%; resize: none; ov
 .fallback { width: 100%; margin-top: var(--space-3); font-family: var(--font-serif); }
 
 @media print {
-  .site-header, .site-footer, .hero, .form, .saved-bar, .actions, .share, .status, .help, .skip-link { display: none !important; }
+  .site-header, .site-footer, .hero, .form, .saved-panel, .saved-bar, .actions, .share, .status, .help, .skip-link { display: none !important; }
   .bezel, .card { border: 0; box-shadow: none; padding: 0; background: none; }
   .letter { border: 0; font-size: 14pt; overflow: visible; }
 }
