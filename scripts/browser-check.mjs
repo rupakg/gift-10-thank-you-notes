@@ -215,16 +215,26 @@ check((await noteText()).includes("Rosa") && pageErrors.length === 0, "typing wi
 await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: blocker.result.identifier });
 await openFresh();
 
+// Manifest
+check(await ev(`!!document.querySelector('link[rel="manifest"]')`), "manifest is linked in the page");
+const mani = await ev(`fetch(document.querySelector('link[rel="manifest"]').href).then(r => r.json())`);
+check(mani.name === "Thank-You Notes" && mani.display === "standalone" && mani.icons.length === 4, "manifest loads with name, display and four icons");
+const iconsOk = await ev(`Promise.all(${JSON.stringify(mani.icons.map((i) => i.src))}.map(s => fetch(new URL(s, document.querySelector('link[rel="manifest"]').href)).then(r => r.ok && r.headers.get("content-type") === "image/png")))`);
+check(iconsOk.every(Boolean), "all four manifest icons load as PNG");
+check(await ev(`document.querySelector('meta[name="theme-color"]')?.content.toLowerCase() === "#2e6a4f"`), "theme color meta matches the accent");
+
 // Offline reload
 await openFresh(); await sleep(1200);
 const swState = await ev(`navigator.serviceWorker.getRegistration().then(r => !!(r && r.active))`);
 check(swState, "service worker is active");
 await sleep(800);
+await sleep(500);
 await send("Network.enable"); await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
 await send("Page.navigate", { url: BASE }); await sleep(1500);
 check(await ev(`!!document.getElementById("note-text") && document.getElementById("note-text").value.length > 50`), "offline reload still shows the app and a note");
 await pick("rel", "colleague"); const off = await noteText();
 check(off.length > 50 && /\n/.test(off), "offline: the notes still generate");
+check(await ev(`fetch("/manifest.webmanifest").then(r => r.ok)`), "offline: the manifest is served from the cache");
 await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 
 const external = requests.filter((u) => /^https?:\/\//.test(u));

@@ -1,0 +1,18 @@
+{
+  "name": "Thank-You Notes",
+  "short_name": "Thank-You Notes",
+  "description": "Write a thank-you note in seconds. Free, works offline, and your inputs stay on your device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "en-US",
+  "theme_color": "#2E6A4F",
+  "background_color": "#FBF6EE",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

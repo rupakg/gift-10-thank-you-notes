@@ -1,7 +1,11 @@
 // Network first, cache fallback, so the app opens offline after one visit. Same-origin GET requests only.
-const CACHE = "thank-you-notes-v1";
+const CACHE = "thank-you-notes-v2";
+// Files cached on install so the app can be installed and opened offline even before the first reload.
+const PRECACHE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-192.png", "/icons/maskable-512.png", "/favicon.svg"];
 
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(PRECACHE.map((u) => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
+});
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),

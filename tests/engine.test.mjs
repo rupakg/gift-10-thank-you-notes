@@ -222,3 +222,26 @@ test("occasion: variants rise when an occasion is chosen", () => {
   const a = variantCount({ ...base });
   assert.equal(variantCount({ ...base, occasion: "birthday" }), a * 3);
 });
+
+test("web app manifest: complete, tokens colors, relative start for the static export, icons exist, worker precaches it", async () => {
+  const { existsSync } = await import("node:fs");
+  const dir = new URL("../public/", import.meta.url);
+  const m = JSON.parse(readFileSync(new URL("manifest.webmanifest", dir), "utf8"));
+  const cfg = JSON.parse(readFileSync(new URL("../lib/series-config.json", import.meta.url), "utf8"));
+  const gift = cfg.gifts.find((g) => g.n === 10);
+  assert.equal(m.name, gift.name);
+  assert.equal(m.theme_color, gift.accent);
+  assert.equal(m.background_color, "#FBF6EE"); // warm skin bg token
+  assert.equal(m.display, "standalone");
+  assert.equal(m.start_url, "./");
+  assert.equal(m.scope, "./");
+  for (const size of ["192x192", "512x512"]) for (const purpose of ["any", "maskable"]) {
+    const icon = m.icons.find((i) => i.sizes === size && i.purpose === purpose);
+    assert.ok(icon, `${size} ${purpose}`);
+    assert.ok(existsSync(new URL(icon.src, dir)), icon.src);
+  }
+  const sw = readFileSync(new URL("sw.js", dir), "utf8");
+  assert.match(sw, /"\/manifest\.webmanifest"/);
+  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  assert.match(layout, /manifest: "\/manifest\.webmanifest"/);
+});
