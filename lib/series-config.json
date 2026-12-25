@@ -142,7 +142,7 @@
       "effort": "M",
       "skin": "warm",
       "accent": "#2E6A4F",
-      "appUrl": "",
+      "appUrl": "https://gift-10-thank-you-notes.vercel.app/",
       "postUrl": ""
     },
     {
@@ -154,7 +154,7 @@
       "effort": "M",
       "skin": "warm",
       "accent": "#B0442D",
-      "appUrl": "",
+      "appUrl": "https://gift-11-elf-workshop.vercel.app/",
       "postUrl": ""
     },
     {
@@ -166,7 +166,7 @@
       "effort": "S",
       "skin": "utility",
       "accent": "#7A5A00",
-      "appUrl": "",
+      "appUrl": "https://gift-12-ai-habits.vercel.app/",
       "postUrl": ""
     },
     {
@@ -177,8 +177,8 @@
       "stack": "Next.js",
       "effort": "M",
       "skin": "utility",
-      "accent": "#2F4B8A",
-      "appUrl": "",
+      "accent": "#1E7430",
+      "appUrl": "https://gift-13-fresh-start-planner.vercel.app/",
       "postUrl": ""
     },
     {
@@ -190,7 +190,7 @@
       "effort": "S",
       "skin": "utility",
       "accent": "#2F6B2F",
-      "appUrl": "",
+      "appUrl": "https://gift-14-safe-to-share.vercel.app/",
       "postUrl": ""
     },
     {
